@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/jpg" href="/qva-tools-icon.jpg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1F47E0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="Visor privado de archivos de QvaTools. El contenido se descifra en tu navegador."
+    />
+    <title>Tu archivo · QvaTools</title>
+  </head>
+  <body>
+    <main class="viewer">
+      <p class="viewer__brand">QvaTools</p>
+      <h1 class="viewer__title">Tu archivo</h1>
+      <p id="status" class="viewer__status" role="status" aria-live="polite">
+        Descargando y descifrando…
+      </p>
+      <p id="file" class="viewer__file" hidden></p>
+      <div class="viewer__actions">
+        <a id="download" class="button" hidden>Descargar de nuevo</a>
+        <a id="open" class="button button--secondary" hidden>Abrir PDF</a>
+        <a id="back" class="viewer__back" href="/">Volver a QvaTools</a>
+      </div>
+      <p class="viewer__note">
+        Este enlace es de un solo uso. La clave de descifrado nunca sale de tu
+        navegador.
+      </p>
+    </main>
+    <script type="module" src="/src/viewer/main.ts"></script>
+  </body>
+</html>

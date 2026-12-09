@@ -1,0 +1,187 @@
+@import 'tailwindcss';
+
+/* Colores semánticos: el mismo utility de Tailwind cambia con el tema. */
+:root {
+  --nav-h: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+  --action-h: 148px;
+  --page: #f4f7fc;
+  --surface: #ffffff;
+  --surface-soft: #eef3ff;
+  --ink: #101a2c;
+  --muted: #5a6984;
+  --line: #dde4f0;
+  --brand: #1f47e0;
+  --brand-soft: #e8eeff;
+  --brand-ink: #ffffff;
+  --positive: #0b8f6b;
+  --positive-soft: #e4f7ef;
+  --positive-ink: #075e46;
+  --danger: #c4323f;
+  --danger-soft: #fdeaec;
+}
+
+[data-theme='dark'] {
+  --page: #0b1220;
+  --surface: #121c2e;
+  --surface-soft: #18243a;
+  --ink: #eaf0fa;
+  --muted: #9aa8c0;
+  --line: #26344c;
+  --brand: #7fa0ff;
+  --brand-soft: #1b2b52;
+  --brand-ink: #0b1220;
+  --positive: #3fd1a4;
+  --positive-soft: #123a31;
+  --positive-ink: #8ff0cf;
+  --danger: #ff8992;
+  --danger-soft: #40202a;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-positive-ink: var(--positive-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --radius-card: 1.125rem;
+}
+
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background: var(--brand-soft);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  input::placeholder {
+    color: var(--muted);
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 999px;
+  }
+}
+
+@utility app-gutter {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+@utility app-bottom {
+  padding-bottom: max(calc(var(--nav-h) + 1rem), env(safe-area-inset-bottom));
+}
+
+html {
+  scroll-padding-bottom: calc(var(--nav-h) + var(--action-h) + 1rem);
+}
+
+.calculator-field {
+  scroll-margin-bottom: calc(var(--action-h) + 1rem);
+}
+
+.calculator-shell:has(input:focus) .action-bar-optional {
+  display: none;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes view-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.view-enter {
+  animation: view-rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-enter {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
