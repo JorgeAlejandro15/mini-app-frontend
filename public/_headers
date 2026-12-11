@@ -1,6 +1,41 @@
-/viewer.html
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+# Seguridad base y CSP inicial.
+# connect-src 'self' es correcto mientras la API sea /api same-origin.
+
+/*
   X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://www.qvapay.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://www.qvapay.com https://qvapay.com; upgrade-insecure-requests
+
+# HTML sin caché larga: el webview debe recoger cada deploy.
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/catalogo
+  Cache-Control: no-cache
+
+/catalogo/*
+  Cache-Control: no-cache
+
+# Assets con hash: pueden cachearse para siempre.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# El visor conserva su CSP estricta. El "!" elimina la CSP global
+/viewer.html
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
   Cache-Control: no-store
+
+# Evitar que los previews de pages.dev salgan en buscadores.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex
+
