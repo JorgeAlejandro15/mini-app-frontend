@@ -11,6 +11,16 @@ export type ProductId = (typeof PRODUCT_IDS)[number]
 
 export type GrantType = 'calculator:session' | 'quotes' | 'catalog:publish'
 
+/** Plantilla de permiso del catálogo: el backend aún no ha fijado una fecha. */
+export interface ProductGrant {
+  type: GrantType
+  ttlMinutes: number
+  quantity?: number
+  days?: number
+  publishBeforeDays?: number
+}
+
+/** Permiso ya emitido tras un pago: aquí sí hay una caducidad absoluta. */
 export interface Grant {
   type: GrantType
   expiresAt: string
@@ -26,7 +36,7 @@ export interface Product {
   priceCents: number
   price: string
   currency: 'USD'
-  grants: Grant[]
+  grants: ProductGrant[]
 }
 
 export interface CreatePaymentResponse {

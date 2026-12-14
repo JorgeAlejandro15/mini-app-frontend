@@ -1,6 +1,11 @@
 import { ApiError, apiRequest } from './client'
 import { tryParseDecimal } from '../money/decimal'
-import { PRODUCT_IDS, type Grant, type GrantType, type Product } from './types'
+import {
+  PRODUCT_IDS,
+  type GrantType,
+  type Product,
+  type ProductGrant,
+} from './types'
 
 const PRODUCTS_CACHE_TTL_MS = 5 * 60_000
 const GRANT_TYPES: readonly GrantType[] = [
@@ -19,12 +24,10 @@ function isIntegerAtLeast(value: unknown, min: number): boolean {
   return typeof value === 'number' && Number.isInteger(value) && value >= min
 }
 
-function isGrant(value: unknown): value is Grant {
+function isProductGrant(value: unknown): value is ProductGrant {
   if (!isRecord(value)) return false
   if (!GRANT_TYPES.includes(value.type as GrantType)) return false
-  if (typeof value.expiresAt !== 'string' || !Number.isFinite(Date.parse(value.expiresAt))) {
-    return false
-  }
+  if (!isIntegerAtLeast(value.ttlMinutes, 1)) return false
   if (value.quantity !== undefined && !isIntegerAtLeast(value.quantity, 1)) return false
   if (value.days !== undefined && !isIntegerAtLeast(value.days, 1)) return false
   if (value.publishBeforeDays !== undefined && !isIntegerAtLeast(value.publishBeforeDays, 0)) {
@@ -42,7 +45,7 @@ function isProduct(value: unknown): value is Product {
   }
   if (!isIntegerAtLeast(value.priceCents, 0)) return false
   if (value.currency !== 'USD') return false
-  if (!Array.isArray(value.grants) || !value.grants.every(isGrant)) return false
+  if (!Array.isArray(value.grants) || !value.grants.every(isProductGrant)) return false
   return true
 }
 

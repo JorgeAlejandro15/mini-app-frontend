@@ -28,7 +28,8 @@ const catalogProduct: Product = {
     {
       type: 'catalog:publish',
       days: 30,
-      expiresAt: '2099-01-01T00:00:00.000Z',
+      ttlMinutes: 10080,
+      publishBeforeDays: 7,
     },
   ],
 }
