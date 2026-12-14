@@ -12,7 +12,7 @@ const product: Product = {
   priceCents: 19,
   price: '0.19',
   currency: 'USD',
-  grants: [{ type: 'calculator:session', expiresAt: '2026-11-28T12:00:00.000Z' }],
+  grants: [{ type: 'calculator:session', ttlMinutes: 35 }],
 }
 
 describe('PurchaseSheet', () => {
