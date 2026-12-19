@@ -13,7 +13,7 @@ export interface MaterialLine {
   quantity: string
 }
 
-/** Línea de material ya calculada: la consume el informe PDF de Producción. */
+/** Línea de material ya calculada: la consume el informe PDF de Producción. `lineCost` incluye la cantidad del producto. */
 export interface CalculatorMaterialLine {
   name: string
   quantity: Decimal

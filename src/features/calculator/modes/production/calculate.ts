@@ -1,4 +1,4 @@
-import { ZERO, tryParseDecimal } from '../../../../lib/money/decimal'
+import { ONE, ZERO, tryParseDecimal } from '../../../../lib/money/decimal'
 import { calculatePricing, prorateOperatingCost } from '../../lib/pricing'
 import { validateBaseItem } from '../../lib/session'
 import type {
@@ -104,6 +104,7 @@ export function capacityWarningText(): string {
 }
 
 export function calculateProductionItem(input: ProductionItemInput): ProductionItemCalculation {
+  const productQuantity = value(input.quantity) ?? ONE
   const materials: CalculatorMaterialLine[] = []
   for (const line of input.materials) {
     const name = line.name.trim()
@@ -116,7 +117,7 @@ export function calculateProductionItem(input: ProductionItemInput): ProductionI
       name: name || 'Material',
       quantity,
       unitPrice,
-      lineCost: unitPrice.times(quantity),
+      lineCost: unitPrice.times(quantity).times(productQuantity),
     })
   }
   const materialsCost = input.materials.reduce(

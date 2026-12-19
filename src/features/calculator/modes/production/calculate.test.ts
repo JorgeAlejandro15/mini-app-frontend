@@ -49,6 +49,18 @@ describe('calculateProductionItem', () => {
     ])
   })
 
+  it('incluye la cantidad del producto en el coste total de cada línea de material', () => {
+    const r = calculateProductionItem(item({
+      quantity: '3',
+      hours: '1',
+      hourlyRate: '10',
+      materials: [{ id: 'm1', name: 'Tela', unitPrice: '200', quantity: '2' }],
+    }))
+
+    expect(r.materialsCost.toString()).toBe('400')
+    expect(r.materials[0]!.lineCost.toString()).toBe('1200')
+  })
+
   it('usa monto fijo por unidad y sigue registrando horas', () => {
     const r = calculateProductionItem(item({ laborMode: 'fixed', fixedLabor: '20', hours: '2' }))
     expect(r.laborCost.toString()).toBe('20')

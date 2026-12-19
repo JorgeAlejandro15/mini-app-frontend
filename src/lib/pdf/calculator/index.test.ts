@@ -567,4 +567,31 @@ describe('generateCalculatorPdf', () => {
       for (const material of product.materials) expect(matching[0]).toContain(material.name)
     }
   })
+
+  it('cuadra el total de la subfila de material con el resumen cuando la cantidad es mayor que 1', async () => {
+    const input = {
+      ...createProductionItem('p1'),
+      name: 'Bolso',
+      quantity: '3',
+      hours: '1',
+      hourlyRate: '10',
+      materials: [{ id: 'm1', name: 'Tela', unitPrice: '200', quantity: '2' }],
+    }
+    const session = calculateSession([input], calculateProductionItem, validateProductionItem)
+    expect(session.summary.materialsCost.toString()).toBe('1200')
+
+    const bytes = await generateCalculatorPdf({
+      mode: 'production',
+      generatedAt: GENERATED,
+      session,
+    } as CalculatorReport)
+    const { texts } = await pdfLayout(bytes)
+    const material = texts.find((item) => item.text === '· Tela')!
+
+    expect(
+      texts.some(
+        (item) => item.y === material.y && item.text === formatMoney(new Decimal(1200), 'CUP'),
+      ),
+    ).toBe(true)
+  })
 })
