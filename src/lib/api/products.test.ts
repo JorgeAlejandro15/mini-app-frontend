@@ -77,14 +77,42 @@ describe('fetchProducts', () => {
     expect(products[0]).toMatchObject({ id: 'quote', price: '0.15', priceCents: 15 })
   })
 
+  it('acepta los grants del catálogo con ttlMinutes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        responseWith([
+          {
+            ...validProduct,
+            grants: [
+              { type: 'calculator:session', ttlMinutes: 35 },
+              { type: 'quotes', quantity: 1, ttlMinutes: 1440 },
+              { type: 'catalog:publish', days: 30, ttlMinutes: 10080, publishBeforeDays: 7 },
+            ],
+          },
+        ]),
+      ),
+    )
+
+    const products: Product[] = await fetchProducts()
+
+    expect(products[0]?.grants).toEqual([
+      { type: 'calculator:session', ttlMinutes: 35 },
+      { type: 'quotes', quantity: 1, ttlMinutes: 1440 },
+      { type: 'catalog:publish', days: 30, ttlMinutes: 10080, publishBeforeDays: 7 },
+    ])
+  })
+
   it.each([
     ['id desconocido', { ...validProduct, id: 'otro' }],
     ['precio no parseable', { ...validProduct, price: 'abc' }],
     ['precio cero', { ...validProduct, price: '0' }],
     ['moneda distinta de USD', { ...validProduct, currency: 'EUR' }],
     ['priceCents no entero', { ...validProduct, priceCents: 1.5 }],
-    ['grant sin tipo', { ...validProduct, grants: [{ expiresAt }] }],
-    ['grant con fecha inválida', { ...validProduct, grants: [{ type: 'quotes', expiresAt: 'mañana' }] }],
+    ['grant sin tipo', { ...validProduct, grants: [{ ttlMinutes: 35 }] }],
+    ['grant sin ttl', { ...validProduct, grants: [{ type: 'quotes' }] }],
+    ['grant con ttl cero', { ...validProduct, grants: [{ type: 'quotes', ttlMinutes: 0 }] }],
+    ['grant con expiresAt en lugar de ttl', { ...validProduct, grants: [{ type: 'quotes', expiresAt }] }],
   ])('rechaza una respuesta con %s', async (_name, invalid) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(responseWith([invalid])))
 

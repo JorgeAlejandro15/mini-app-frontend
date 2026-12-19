@@ -51,7 +51,7 @@ const product: Product = {
   priceCents: 15,
   price: '0.15',
   currency: 'USD',
-  grants: [{ type: 'quotes', expiresAt, quantity: 1 }],
+  grants: [{ type: 'quotes', ttlMinutes: 1440, quantity: 1 }],
 }
 
 describe('cotización: permiso agotado tras la descarga', () => {
