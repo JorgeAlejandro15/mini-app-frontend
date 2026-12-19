@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib'
 import { Decimal, ZERO } from '../../../lib/money/decimal'
 import type { CurrencyCode } from '../../../lib/money/currency'
-import type { CalculatorMode, SessionCalculation } from '../../../features/calculator/types'
+import { formatMoney } from '../../../lib/money/format'
+import type {
+  CalculatorMode,
+  MaterialLine,
+  ProductionItemCalculation,
+  SessionCalculation,
+} from '../../../features/calculator/types'
 import { createProductionItem } from '../../../features/calculator/constants'
 import { calculateProductionItem, validateProductionItem } from '../../../features/calculator/modes/production/calculate'
 import { calculateSession } from '../../../features/calculator/lib/session'
@@ -76,6 +82,32 @@ function report(mode: CalculatorMode, count: number, name: string): CalculatorRe
   return { mode, generatedAt: GENERATED, session } as CalculatorReport
 }
 
+function productionSessionWithMaterials(): SessionCalculation<ProductionItemCalculation> {
+  const input = (id: string, name: string, materials: MaterialLine[]) => ({
+    ...createProductionItem(id),
+    name,
+    quantity: '1',
+    hours: '1',
+    hourlyRate: '10',
+    materials,
+  })
+  return calculateSession(
+    [
+      input('p1', 'Bolso', [
+        { id: 'm1', name: 'Tela', unitPrice: '7', quantity: '1' },
+        { id: 'm2', name: 'Hilo', unitPrice: '0.5', quantity: '2' },
+        { id: 'm3', name: 'Cremallera', unitPrice: '3', quantity: '1' },
+      ]),
+      input('p2', 'Mochila', [
+        { id: 'm4', name: 'Broches', unitPrice: '0.75', quantity: '4' },
+      ]),
+      input('p3', 'Cartera', []),
+    ],
+    calculateProductionItem,
+    validateProductionItem,
+  )
+}
+
 interface PdfTextItem {
   text: string
   y: number
@@ -88,9 +120,9 @@ interface PdfRectItem {
 }
 
 /** Extrae textos y rectángulos rellenos con sus coordenadas PDF. */
-async function pdfLayout(bytes: Uint8Array): Promise<{ texts: PdfTextItem[]; rects: PdfRectItem[] }> {
+async function pdfLayout(bytes: Uint8Array, pageIndex = 0): Promise<{ texts: PdfTextItem[]; rects: PdfRectItem[] }> {
   const document = await PDFDocument.load(bytes)
-  const contents = document.getPage(0).node.Contents()
+  const contents = document.getPage(pageIndex).node.Contents()
   const stream =
     contents instanceof PDFArray ? contents.lookup(0) : contents && document.context.lookup(contents)
   if (!(stream instanceof PDFRawStream)) return { texts: [], rects: [] }
@@ -173,9 +205,9 @@ async function pdfLayout(bytes: Uint8Array): Promise<{ texts: PdfTextItem[]; rec
   return { texts, rects }
 }
 
-async function pdfText(bytes: Uint8Array): Promise<string> {
+async function pdfText(bytes: Uint8Array, pageIndex = 0): Promise<string> {
   const document = await PDFDocument.load(bytes)
-  const contents = document.getPage(0).node.Contents()
+  const contents = document.getPage(pageIndex).node.Contents()
   const stream =
     contents instanceof PDFArray ? contents.lookup(0) : contents && document.context.lookup(contents)
   if (!(stream instanceof PDFRawStream)) return ''
@@ -331,5 +363,235 @@ describe('generateCalculatorPdf', () => {
     const bytes = await generateCalculatorPdf(report('services', 20, 'Servicio muy largo con emoji 🎒'))
     expect((await PDFDocument.load(bytes)).getPageCount()).toBeLessThanOrEqual(2)
     expect(sanitizeReportText('Bolso 🎒')).not.toContain('🎒')
+  })
+
+  it('muestra los materiales de cada producto con cantidad, precio y total de línea', async () => {
+    const bytes = await generateCalculatorPdf({
+      mode: 'production',
+      generatedAt: GENERATED,
+      session: productionSessionWithMaterials(),
+    } as CalculatorReport)
+    const text = await pdfText(bytes)
+
+    expect(text).toContain('· Tela')
+    expect(text).toContain('· Hilo')
+    expect(text).toContain('· Cremallera')
+    expect(text).toContain('· Broches')
+    expect(text).toContain(formatMoney(new Decimal('0.5'), 'CUP'))
+    expect(text).toContain(formatMoney(new Decimal('1'), 'CUP'))
+    expect(text).toContain(formatMoney(new Decimal('3'), 'CUP'))
+  })
+
+  it('deja 21 pt entre el último material y el producto siguiente', async () => {
+    const bytes = await generateCalculatorPdf({
+      mode: 'production',
+      generatedAt: GENERATED,
+      session: productionSessionWithMaterials(),
+    } as CalculatorReport)
+    const { texts, rects } = await pdfLayout(bytes)
+
+    const cremallera = texts.find((t) => t.text === '· Cremallera')!
+    const mochila = texts.find((t) => t.text === 'Mochila')!
+    const broches = texts.find((t) => t.text === '· Broches')!
+    const cartera = texts.find((t) => t.text === 'Cartera')!
+
+    expect(cremallera.y - mochila.y).toBe(21)
+    expect(broches.y - cartera.y).toBe(21)
+    const stripe = rects.find((r) => r.color === '0.956863,0.968627,0.988235')!
+    expect(stripe.y + stripe.height).toBeLessThan(cremallera.y - 7)
+  })
+
+  it('no parte un grupo producto+materiales entre páginas', async () => {
+    const inputs = Array.from({ length: 20 }, (_, i) => ({
+      ...createProductionItem(`p${i}`),
+      name: `Producto ${String(i + 1).padStart(2, '0')}`,
+      quantity: '1',
+      hours: '1',
+      hourlyRate: '10',
+      materials: Array.from({ length: 4 }, (_, j) => ({
+        id: `m${i}-${j}`,
+        name: `Material ${String(i + 1).padStart(2, '0')}-${j + 1}`,
+        unitPrice: '1',
+        quantity: '1',
+      })),
+    }))
+    const session = calculateSession(inputs, calculateProductionItem, validateProductionItem)
+    const bytes = await generateCalculatorPdf({
+      mode: 'production',
+      generatedAt: GENERATED,
+      session,
+    } as CalculatorReport)
+
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(1)
+    const page1 = await pdfText(bytes, 1)
+    for (const product of session.items) {
+      if (page1.includes(product.name)) {
+        for (const material of product.materials) expect(page1).toContain(material.name)
+      }
+    }
+  })
+
+  it('muestra los materiales en la moneda de su ítem sin solapar la etiqueta de moneda', async () => {
+    const inputs = [
+      {
+        ...createProductionItem('a'),
+        name: 'Producto CUP',
+        quantity: '1',
+        hours: '1',
+        hourlyRate: '10',
+        materials: [{ id: 'm1', name: 'Tela', unitPrice: '7', quantity: '1' }],
+      },
+      {
+        ...createProductionItem('b'),
+        name: 'Producto USD',
+        currency: 'USD' as const,
+        usdRate: '1',
+        quantity: '1',
+        hours: '1',
+        hourlyRate: '10',
+        materials: [{ id: 'm2', name: 'Broches', unitPrice: '2', quantity: '1' }],
+      },
+    ]
+    const session = calculateSession(inputs, calculateProductionItem, validateProductionItem)
+    const bytes = await generateCalculatorPdf({
+      mode: 'production',
+      generatedAt: GENERATED,
+      session,
+    } as CalculatorReport)
+    const { texts } = await pdfLayout(bytes)
+
+    expect(await pdfText(bytes)).toContain('Monedas: CUP, USD')
+    const currencyLabel = texts.find((t) => t.text === 'CUP')!
+    const material = texts.find((t) => t.text === '· Tela')!
+    expect(currencyLabel.y - material.y).toBeGreaterThanOrEqual(8)
+  })
+
+  it('no inserta subfilas en los informes de Comercio y Servicios', async () => {
+    for (const mode of ['commerce', 'services'] as const) {
+      const { texts } = await pdfLayout(await generateCalculatorPdf(report(mode, 2, 'Producto')))
+      expect(texts.some((t) => t.text.startsWith('· '))).toBe(false)
+    }
+  })
+
+  it('mantiene el resumen y la banda por encima del pie con materiales que llenan la página', async () => {
+    const inputs = Array.from({ length: 6 }, (_, i) => ({
+      ...createProductionItem(`p${i}`),
+      name: `Producto ${String(i + 1).padStart(2, '0')}`,
+      quantity: '1',
+      hours: '1',
+      hourlyRate: '10',
+      materials: Array.from({ length: 4 }, (_, j) => ({
+        id: `m${i}-${j}`, name: `Mat ${i}-${j}`, unitPrice: '1', quantity: '1',
+      })),
+    }))
+    const session = calculateSession(inputs, calculateProductionItem, validateProductionItem)
+    const bytes = await generateCalculatorPdf({
+      mode: 'production', generatedAt: GENERATED, session,
+    } as CalculatorReport)
+    const pageCount = (await PDFDocument.load(bytes)).getPageCount()
+
+    let foundBand = false
+    for (let page = 0; page < pageCount; page += 1) {
+      const { texts, rects } = await pdfLayout(bytes, page)
+      if (!texts.some((t) => t.text === 'BENEFICIO TOTAL')) continue
+      foundBand = true
+      const band = rects.find((r) => r.color === '0.894118,0.968627,0.937255')!
+      expect(band.y).toBeGreaterThan(62)
+      expect(texts.find((t) => t.text === 'Ingresos')!.y).toBeGreaterThan(62)
+    }
+    expect(foundBand).toBe(true)
+  })
+
+  it('conserva la separación de 18 pt entre filas sin materiales en los tres modos', async () => {
+    const cases: Array<CalculatorReport> = [
+      report('commerce', 2, 'Producto'),
+      report('services', 2, 'Producto'),
+      {
+        mode: 'production',
+        generatedAt: GENERATED,
+        session: calculateSession(
+          [1, 2].map((n) => ({
+            ...createProductionItem(`p${n}`), name: `Producto ${n}`,
+            quantity: '1', hours: '1', hourlyRate: '10', materials: [],
+          })),
+          calculateProductionItem,
+          validateProductionItem,
+        ),
+      } as CalculatorReport,
+    ]
+
+    for (const reportToCheck of cases) {
+      const { texts } = await pdfLayout(await generateCalculatorPdf(reportToCheck))
+      const first = texts.find((t) => t.text === 'Producto 1')!
+      const second = texts.find((t) => t.text === 'Producto 2')!
+      expect(first.y - second.y).toBe(18)
+    }
+  })
+
+  it('mantiene juntos un producto con 20 materiales en una sola página', async () => {
+    const inputs = [
+      ...Array.from({ length: 2 }, (_, i) => ({
+        ...createProductionItem(`pre${i}`),
+        name: `Previo ${i + 1}`,
+        quantity: '1',
+        hours: '1',
+        hourlyRate: '10',
+        materials: Array.from({ length: 4 }, (_, j) => ({
+          id: `pm${i}-${j}`, name: `PM ${i}-${j}`, unitPrice: '1', quantity: '1',
+        })),
+      })),
+      {
+        ...createProductionItem('big'),
+        name: 'Grande',
+        quantity: '1',
+        hours: '1',
+        hourlyRate: '10',
+        materials: Array.from({ length: 20 }, (_, j) => ({
+          id: `b${j}`, name: `BIG ${j + 1}`, unitPrice: '1', quantity: '1',
+        })),
+      },
+    ]
+    const session = calculateSession(inputs, calculateProductionItem, validateProductionItem)
+    const bytes = await generateCalculatorPdf({
+      mode: 'production', generatedAt: GENERATED, session,
+    } as CalculatorReport)
+    const document = await PDFDocument.load(bytes)
+    expect(document.getPageCount()).toBeGreaterThan(1)
+    const pagesText = await Promise.all(
+      Array.from({ length: document.getPageCount() }, (_, page) => pdfText(bytes, page)),
+    )
+
+    for (const product of session.items) {
+      const matching = pagesText.filter((text) => text.includes(product.name))
+      expect(matching).toHaveLength(1)
+      for (const material of product.materials) expect(matching[0]).toContain(material.name)
+    }
+  })
+
+  it('cuadra el total de la subfila de material con el resumen cuando la cantidad es mayor que 1', async () => {
+    const input = {
+      ...createProductionItem('p1'),
+      name: 'Bolso',
+      quantity: '3',
+      hours: '1',
+      hourlyRate: '10',
+      materials: [{ id: 'm1', name: 'Tela', unitPrice: '200', quantity: '2' }],
+    }
+    const session = calculateSession([input], calculateProductionItem, validateProductionItem)
+    expect(session.summary.materialsCost.toString()).toBe('1200')
+
+    const bytes = await generateCalculatorPdf({
+      mode: 'production',
+      generatedAt: GENERATED,
+      session,
+    } as CalculatorReport)
+    const { texts } = await pdfLayout(bytes)
+    const material = texts.find((item) => item.text === '· Tela')!
+
+    expect(
+      texts.some(
+        (item) => item.y === material.y && item.text === formatMoney(new Decimal(1200), 'CUP'),
+      ),
+    ).toBe(true)
   })
 })

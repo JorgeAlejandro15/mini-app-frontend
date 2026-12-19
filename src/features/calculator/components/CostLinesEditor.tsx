@@ -82,7 +82,8 @@ export function CostLinesEditor({
                   error={errors[`${list}.${line.id}.unitPrice`]}
                   requirement="optional"
                   hint="Opcional si la línea está vacía; obligatorio si la rellenas."
-                  suffix="u"
+                  suffix={currency}
+                  
                 />
                 <Field
                   label="Cantidad"
@@ -92,7 +93,7 @@ export function CostLinesEditor({
                   error={errors[`${list}.${line.id}.quantity`]}
                   requirement="optional"
                   hint="Opcional si la línea está vacía; obligatorio si la rellenas."
-                  suffix={currency}
+                  suffix="u"
                 />
               </div>
             ) : (

@@ -1,7 +1,8 @@
-import { ZERO, tryParseDecimal } from '../../../../lib/money/decimal'
+import { ONE, ZERO, tryParseDecimal } from '../../../../lib/money/decimal'
 import { calculatePricing, prorateOperatingCost } from '../../lib/pricing'
 import { validateBaseItem } from '../../lib/session'
 import type {
+  CalculatorMaterialLine,
   CostLine,
   MaterialLine,
   ProductionItemCalculation,
@@ -103,6 +104,22 @@ export function capacityWarningText(): string {
 }
 
 export function calculateProductionItem(input: ProductionItemInput): ProductionItemCalculation {
+  const productQuantity = value(input.quantity) ?? ONE
+  const materials: CalculatorMaterialLine[] = []
+  for (const line of input.materials) {
+    const name = line.name.trim()
+    const priceRaw = line.unitPrice.trim()
+    const quantityRaw = line.quantity.trim()
+    if (!name && !priceRaw && !quantityRaw) continue
+    const unitPrice = value(priceRaw) ?? ZERO
+    const quantity = value(quantityRaw) ?? ZERO
+    materials.push({
+      name: name || 'Material',
+      quantity,
+      unitPrice,
+      lineCost: unitPrice.times(quantity).times(productQuantity),
+    })
+  }
   const materialsCost = input.materials.reduce(
     (sum, line) => sum.plus((value(line.unitPrice) ?? ZERO).times(value(line.quantity) ?? ZERO)),
     ZERO,
@@ -141,6 +158,7 @@ export function calculateProductionItem(input: ProductionItemInput): ProductionI
     name: input.name.trim() || 'Material',
     currency: input.currency,
     quantity,
+    materials,
     materialsCost,
     additionalCosts,
     capacityWarning: billable.gt(ZERO) && pricing.totalHours.gt(billable),
