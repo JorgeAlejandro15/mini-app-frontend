@@ -92,7 +92,7 @@ function LoadingState() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((index) => (
             <div key={index} className="overflow-hidden rounded-card border border-line bg-surface">
-              <div className="aspect-[4/3] bg-surface-soft" />
+              <div className="aspect-4/3 bg-surface-soft" />
               <div className="flex flex-col gap-2 p-3.5">
                 <div className="h-4 w-2/3 rounded bg-surface-soft" />
                 <div className="h-3 w-full rounded bg-surface-soft" />
@@ -200,26 +200,12 @@ export function PublicCatalogScreen({ slug }: PublicCatalogScreenProps) {
             </span>
             <span className="text-xs text-muted">Precios en {catalog.currency}</span>
           </div>
-          {whatsapp ? (
-            <div className="flex flex-col gap-2">
-              <Button
-                variant="primary"
-                className="sm:self-start"
-                onClick={() => void handleContact()}
-                icon={<MessageCircle size={17} aria-hidden="true" />}
-              >
-                Contactar por WhatsApp
-              </Button>
-              <p role="status" className={contactError ? 'text-xs text-danger' : 'text-xs text-muted'}>
-                {contactError ?? 'Elige un producto para que WhatsApp lo nombre.'}
-              </p>
-            </div>
-          ) : null}
         </header>
 
         <CatalogProductGrid
           catalog={catalog}
           onContact={whatsapp ? (productName) => void handleContact(productName) : undefined}
+          emptyMessage="Este catálogo aún no tiene productos"
         />
       </main>
       <footer className="mx-auto w-full max-w-5xl app-gutter pb-8">
@@ -231,13 +217,18 @@ export function PublicCatalogScreen({ slug }: PublicCatalogScreenProps) {
               </p>
               <p className="mt-1 text-sm text-muted">Escríbenos y te respondemos por WhatsApp.</p>
             </div>
-            <Button
-              variant="primary"
-              onClick={() => void handleContact()}
-              icon={<MessageCircle size={17} aria-hidden="true" />}
-            >
-              Escríbenos
-            </Button>
+            <div className="flex flex-col items-start gap-2">
+              <Button
+                variant="primary"
+                onClick={() => void handleContact()}
+                icon={<MessageCircle size={17} aria-hidden="true" />}
+              >
+                Escríbenos
+              </Button>
+              <p role="status" className={contactError ? 'text-xs text-danger' : 'sr-only'}>
+                {contactError ?? 'Estado del contacto'}
+              </p>
+            </div>
           </div>
         ) : null}
         <p className="mt-6 text-xs text-muted">

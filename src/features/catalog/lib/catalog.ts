@@ -21,7 +21,7 @@ import type {
 } from '../types'
 import { isCatalogImage } from './image'
 
-function validPrice(raw: string): Decimal | null {
+export function validCatalogPrice(raw: string): Decimal | null {
   const value = tryParseDecimal(raw)
   if (!value || !value.gt(0) || value.decimalPlaces() > 2) return null
   return value
@@ -68,7 +68,7 @@ export function toCatalogPayload(catalog: Catalog): CatalogPayload {
     ...(contactWhatsapp ? { contactWhatsapp } : {}),
     ...(categories.length > 0 ? { categories } : {}),
     products: catalog.products.map((product) => {
-      const price = validPrice(product.price)
+      const price = validCatalogPrice(product.price)
       const description = product.description.trim()
       const category = product.category.trim()
       return {
@@ -119,7 +119,7 @@ export function validateCatalog(catalog: Catalog): CatalogValidationErrors {
     if (product.description.length > CATALOG_PRODUCT_DESCRIPTION_MAX) {
       item.description = 'La descripción no puede superar 1.000 caracteres.'
     }
-    if (!validPrice(product.price)) {
+    if (!validCatalogPrice(product.price)) {
       item.price = 'Introduce un precio positivo con hasta 2 decimales.'
     }
     if (category.length > CATALOG_CATEGORY_MAX) {

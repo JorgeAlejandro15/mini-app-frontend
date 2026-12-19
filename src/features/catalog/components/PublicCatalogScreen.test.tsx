@@ -55,6 +55,24 @@ describe('PublicCatalogScreen', () => {
     expect(screen.getByRole('alert').textContent).toContain('Enlace no válido')
   })
 
+  it('deja un solo CTA global de WhatsApp, en el pie', async () => {
+    fetchPublicCatalog.mockResolvedValueOnce(catalogResponse)
+    render(<PublicCatalogScreen slug="AAAAAAAAAAAAAAAAAAAAAA" />)
+    await screen.findByText('Taller Sur')
+
+    expect(screen.getByRole('button', { name: 'Escríbenos' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Contactar por WhatsApp' })).toBeNull()
+  })
+
+  it('conserva el CTA individual y nombra el producto al contactar', async () => {
+    const user = userEvent.setup()
+    fetchPublicCatalog.mockResolvedValueOnce(catalogResponse)
+    render(<PublicCatalogScreen slug="AAAAAAAAAAAAAAAAAAAAAA" />)
+
+    await user.click(await screen.findByRole('button', { name: 'Consultar este producto' }))
+    expect(openExternalLink).toHaveBeenCalledWith(expect.stringContaining('Camisa%20artesanal'))
+  })
+
   it('abre la mini-app de QvaTools desde el crédito del pie', async () => {
     const user = userEvent.setup()
     fetchPublicCatalog.mockResolvedValueOnce(catalogResponse)
