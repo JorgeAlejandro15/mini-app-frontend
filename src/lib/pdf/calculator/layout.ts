@@ -1,7 +1,12 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
-import type { CalculatorMode } from '../../../features/calculator/types'
+import type {
+  CalculatorMaterialLine,
+  CalculatorMode,
+  ProductionItemCalculation,
+} from '../../../features/calculator/types'
+import type { CurrencyCode } from '../../money/currency'
 import { formatMoney } from '../../money/format'
-import { buildColumns, leftEdge, rightEdge } from '../grid'
+import { buildColumns, leftEdge, rightEdge, type ColumnMap } from '../grid'
 import { fitText, pdfSafeText } from '../text'
 import type { CalculatorReport, SummaryRow } from './types'
 export { PDF_FILE_NAMES } from './types'
@@ -13,9 +18,13 @@ const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2
 const HEADER_HEIGHT = 84
 const ROW_HEIGHT = 18
 const ROW_HEIGHT_MIXED = 20
+const MATERIAL_ROW_HEIGHT = 13
+const GROUP_GAP = 8
+const MATERIAL_INDENT = 12
+const MATERIAL_FONT_SIZE = 7
 const PADDING = 6
 const FOOTER_Y = 44
-const RESERVED = 130
+const FOOTER_LINE_Y = 62
 
 const INK = rgb(0x10 / 255, 0x1a / 255, 0x2c / 255)
 const MUTED = rgb(0x5a / 255, 0x69 / 255, 0x84 / 255)
@@ -36,6 +45,8 @@ const COLUMNS = [
   { key: 'salePrice', fraction: 0.175 },
   { key: 'total', fraction: 0.175 },
 ] as const
+
+type CalculatorColumns = ColumnMap<'name' | 'quantity' | 'unitCost' | 'salePrice' | 'total'>
 
 const TITLES: Record<CalculatorMode, string> = {
   commerce: 'INFORME DE PRECIOS · COMERCIO',
@@ -144,6 +155,35 @@ function drawLedgerRow(
   drawRight(page, value, valueRight, y, regular, 9)
 }
 
+function drawMaterialRow(
+  page: PDFPage,
+  columns: CalculatorColumns,
+  valueRight: number,
+  regular: PDFFont,
+  currency: CurrencyCode,
+  material: CalculatorMaterialLine,
+  y: number,
+): void {
+  const label = fitText(
+    sanitizeReportText(`·  ${material.name}`),
+    regular,
+    MATERIAL_FONT_SIZE,
+    columns.name.width - PADDING * 2 - MATERIAL_INDENT,
+    1,
+  )[0] ?? ''
+  page.drawText(label, {
+    x: leftEdge(columns.name, PADDING) + MATERIAL_INDENT,
+    y,
+    size: MATERIAL_FONT_SIZE,
+    font: regular,
+    color: MUTED,
+  })
+  drawRight(page, material.quantity.toString(), rightEdge(columns.quantity, PADDING), y, regular, MATERIAL_FONT_SIZE, MUTED)
+  drawRight(page, formatMoney(material.unitPrice, currency), rightEdge(columns.unitCost, PADDING), y, regular, MATERIAL_FONT_SIZE, MUTED)
+  drawRight(page, '—', rightEdge(columns.salePrice, PADDING), y, regular, MATERIAL_FONT_SIZE, MUTED)
+  drawRight(page, formatMoney(material.lineCost, currency), valueRight, y, regular, MATERIAL_FONT_SIZE, MUTED)
+}
+
 export async function renderPdf(
   report: CalculatorReport,
   summaryRows: SummaryRow[],
@@ -158,14 +198,25 @@ export async function renderPdf(
   const valueRight = rightEdge(columns.total, PADDING)
   const summaryX = MARGIN + CONTENT_WIDTH * 0.52
   const rowHeight = mixed ? ROW_HEIGHT_MIXED : ROW_HEIGHT
+  const hasCostRow = summaryRows.some((row) => row.label.startsWith('Coste total'))
+  // Espacio real que consume el resumen hasta el fondo de la banda, más el margen
+  // sobre la línea del pie. El viejo RESERVED fijo se quedaba corto con subfilas.
+  const reservedForSummary = 16 + summaryRows.length * 14 + 8 + (hasCostRow ? 0 : 15) + 15 + 54
+  const contentFloor = FOOTER_LINE_Y + 8 + reservedForSummary
 
   let page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT])
   let headerY = drawHeader(page, regular, bold, reportTitle(report.mode), caption)
   drawTableHeader(page, bold, headerY)
   let y = headerY - 18
 
+  let lastBaseline = y
   for (const [index, item] of report.session.items.entries()) {
-    if (y < FOOTER_Y + RESERVED) {
+    const materials = report.mode === 'production'
+      ? (item as ProductionItemCalculation).materials
+      : []
+    const groupGap = materials.length > 0 ? GROUP_GAP : 0
+    const groupHeight = rowHeight + materials.length * MATERIAL_ROW_HEIGHT + groupGap
+    if (y - groupHeight < contentFloor) {
       page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT])
       headerY = drawHeader(page, regular, bold, reportTitle(report.mode), caption)
       drawTableHeader(page, bold, headerY)
@@ -201,10 +252,18 @@ export async function renderPdf(
     drawRight(page, formatMoney(item.totalUnitCost, item.currency), rightEdge(columns.unitCost, PADDING), y, regular, 8)
     drawRight(page, formatMoney(item.salePrice, item.currency), rightEdge(columns.salePrice, PADDING), y, regular, 8)
     drawRight(page, formatMoney(item.totalRevenue, item.currency), valueRight, y, regular, 8)
+    lastBaseline = y
     y -= rowHeight
+
+    for (const material of materials) {
+      drawMaterialRow(page, columns, valueRight, regular, item.currency, material, y)
+      lastBaseline = y
+      y -= MATERIAL_ROW_HEIGHT
+    }
+    if (groupGap > 0) y -= groupGap
   }
 
-  const tableBottom = y + rowHeight - 5
+  const tableBottom = lastBaseline - 5
   page.drawLine({
     start: { x: MARGIN, y: tableBottom },
     end: { x: MARGIN + CONTENT_WIDTH, y: tableBottom },
@@ -212,7 +271,7 @@ export async function renderPdf(
     color: LINE,
   })
 
-  if (y < FOOTER_Y + RESERVED) {
+  if (y < contentFloor) {
     page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT])
     drawHeader(page, regular, bold, reportTitle(report.mode), caption)
     y = PAGE_HEIGHT - HEADER_HEIGHT - 44
@@ -241,7 +300,6 @@ export async function renderPdf(
 
   y -= 8
   const { summary } = report.session
-  const hasCostRow = summaryRows.some((row) => row.label.startsWith('Coste total'))
   if (!hasCostRow) {
     drawLedgerRow(page, mixed ? 'Coste total (USD)' : 'Coste total', formatMoney(mixed ? summary.totalCostUsd : summary.totalCost, currency), summaryX, valueRight, y, regular)
     y -= 15
@@ -282,8 +340,8 @@ export async function renderPdf(
   const total = pages.length
   for (const [index, sheet] of pages.entries()) {
     sheet.drawLine({
-      start: { x: MARGIN, y: 62 },
-      end: { x: MARGIN + CONTENT_WIDTH, y: 62 },
+      start: { x: MARGIN, y: FOOTER_LINE_Y },
+      end: { x: MARGIN + CONTENT_WIDTH, y: FOOTER_LINE_Y },
       thickness: 0.5,
       color: LINE,
     })

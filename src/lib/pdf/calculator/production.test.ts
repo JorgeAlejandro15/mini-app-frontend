@@ -13,7 +13,7 @@ function report() {
     salePrice: new Decimal(15), unitProfit: new Decimal(5), totalRevenue: new Decimal(15),
     totalProfit: new Decimal(5), marginPercent: ZERO, markupPercent: new Decimal(50),
     effectiveHourlyRate: ZERO, salePriceUsd: new Decimal('0.15'), totalProfitUsd: new Decimal('0.05'),
-    totalCostUsd: new Decimal('0.10'), belowCost: false, materialsCost: new Decimal(10), additionalCosts: ZERO, capacityWarning: false,
+    totalCostUsd: new Decimal('0.10'), belowCost: false, materials: [], materialsCost: new Decimal(10), additionalCosts: ZERO, capacityWarning: false,
   } as ProductionItemCalculation
   const session: SessionCalculation<ProductionItemCalculation> = {
     items: [item], invalidIds: [], errors: {},

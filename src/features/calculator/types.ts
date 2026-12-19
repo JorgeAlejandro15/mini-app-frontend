@@ -13,6 +13,14 @@ export interface MaterialLine {
   quantity: string
 }
 
+/** Línea de material ya calculada: la consume el informe PDF de Producción. */
+export interface CalculatorMaterialLine {
+  name: string
+  quantity: Decimal
+  unitPrice: Decimal
+  lineCost: Decimal
+}
+
 export interface CostLine {
   id: string
   name: string
@@ -108,6 +116,7 @@ export interface CommerceItemCalculation extends BaseItemCalculation {
 
 export interface ProductionItemCalculation extends BaseItemCalculation {
   mode: 'production'
+  materials: CalculatorMaterialLine[]
   materialsCost: Decimal
   additionalCosts: Decimal
   capacityWarning: boolean
