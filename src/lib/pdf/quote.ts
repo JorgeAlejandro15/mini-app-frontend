@@ -1,4 +1,10 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
+import {
+  businessName,
+  clientLines,
+  quoteRows,
+  sellerLines,
+} from '../../features/quote/lib/document'
 import type { Quote, QuoteCalculation } from '../../features/quote/types'
 import { formatMoney } from '../money/format'
 import { fitText, wrapText } from './text'
@@ -72,7 +78,7 @@ export async function generateQuotePdf(input: {
     color: BRAND,
   })
   page.drawText(
-    fitText(quote.seller.businessName || 'Cotización', bold, 20, CONTENT_WIDTH, 1)[0] ?? 'Cotización',
+    fitText(businessName(quote, 'Tu negocio'), bold, 20, CONTENT_WIDTH, 1)[0] ?? 'Cotización',
     {
       x: MARGIN,
       y: PAGE_HEIGHT - 48,
@@ -81,7 +87,7 @@ export async function generateQuotePdf(input: {
       color: WHITE,
     },
   )
-  page.drawText('COTIZACIÓN', {
+  page.drawText(`COTIZACIÓN · ${quote.currency}`, {
     x: MARGIN,
     y: PAGE_HEIGHT - 70,
     size: 10,
@@ -91,31 +97,19 @@ export async function generateQuotePdf(input: {
 
   // Vendedor y cliente
   const blockY = PAGE_HEIGHT - 130
-  const sellerLines = [
-    quote.seller.name,
-    quote.seller.address,
-    quote.seller.phone,
-    quote.seller.email,
-  ]
-    .filter(Boolean)
+  const seller = sellerLines(quote)
     .map((line) => fitText(line, regular, 9, 220, 1)[0])
     .filter(Boolean)
     .slice(0, 4)
-  drawLines(page, sellerLines, MARGIN, blockY, 14, regular, 9, MUTED)
+  drawLines(page, seller, MARGIN, blockY, 14, regular, 9, MUTED)
 
-  const clientLines = [
-    quote.client.company,
-    quote.client.name,
-    quote.client.address,
-    quote.client.email,
-  ]
-    .filter(Boolean)
+  const client = clientLines(quote)
     .map((line) => fitText(line, regular, 9, 237, 1)[0])
     .filter(Boolean)
     .slice(0, 4)
-  if (clientLines.length > 0) {
+  if (client.length > 0) {
     page.drawText('PARA', { x: PAGE_WIDTH / 2 + 12, y: blockY, size: 8, font: bold, color: MUTED })
-    drawLines(page, clientLines, PAGE_WIDTH / 2 + 12, blockY - 14, 14, regular, 9, INK)
+    drawLines(page, client, PAGE_WIDTH / 2 + 12, blockY - 14, 14, regular, 9, INK)
   }
 
   // Tabla de líneas
@@ -158,15 +152,21 @@ export async function generateQuotePdf(input: {
   // Totales
   y -= 18
   const totalsX = PAGE_WIDTH - MARGIN - 200
-  page.drawText('Subtotal', { x: totalsX, y, size: 9, font: regular, color: MUTED })
-  drawRight(page, formatMoney(calculation.subtotal, quote.currency), PAGE_WIDTH - MARGIN - 8, y, regular, 9, INK)
-  y -= 18
-  page.drawText('Descuento', { x: totalsX, y, size: 9, font: regular, color: MUTED })
-  drawRight(page, `-${formatMoney(calculation.discountAmount, quote.currency)}`, PAGE_WIDTH - MARGIN - 8, y, regular, 9, INK)
-  y -= 18
-  page.drawText('Transporte', { x: totalsX, y, size: 9, font: regular, color: MUTED })
-  drawRight(page, formatMoney(calculation.transport, quote.currency), PAGE_WIDTH - MARGIN - 8, y, regular, 9, INK)
-  y -= 30
+  for (const row of quoteRows(calculation).filter((row) => row.label !== 'Total')) {
+    page.drawText(row.label, { x: totalsX, y, size: 9, font: regular, color: MUTED })
+    const amount = formatMoney(row.value, quote.currency)
+    drawRight(
+      page,
+      row.label === 'Descuento' ? `-${amount}` : amount,
+      PAGE_WIDTH - MARGIN - 8,
+      y,
+      regular,
+      9,
+      INK,
+    )
+    y -= 18
+  }
+  y -= 12
 
   page.drawRectangle({
     x: totalsX - 12,

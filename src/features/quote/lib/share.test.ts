@@ -46,4 +46,52 @@ describe('buildWhatsAppLink', () => {
 
     expect(text).not.toContain('Transporte')
   })
+
+  it('incluye el equivalente USD cuando se pide', () => {
+    const quote = baseQuote()
+    const text = decodeURIComponent(
+      buildWhatsAppLink(quote, calculateQuote(quote), { includeUsd: true }),
+    )
+
+    expect(text).toContain('Equivalente: $\u00a08,33 USD')
+    expect(text).not.toContain('24 CUP/USD')
+  })
+
+  it('no incluye el equivalente sin flag, en USD o con tasa inválida', () => {
+    const plain = baseQuote()
+    expect(decodeURIComponent(buildWhatsAppLink(plain, calculateQuote(plain)))).not.toContain(
+      'Equivalente:',
+    )
+
+    const variants: Quote[] = [
+      { ...plain, currency: 'USD' },
+      { ...plain, usdRate: '0' },
+    ]
+    for (const quote of variants) {
+      const text = decodeURIComponent(
+        buildWhatsAppLink(quote, calculateQuote(quote), { includeUsd: true }),
+      )
+      expect(text).not.toContain('Equivalente:')
+    }
+  })
+
+  it('no deja dos líneas en blanco entre el negocio y los productos', () => {
+    const quote = baseQuote({
+      client: { name: '', company: '', address: '', email: '' },
+    })
+    const text = decodeURIComponent(
+      buildWhatsAppLink(quote, calculateQuote(quote), { includeUsd: true }),
+    )
+
+    expect(text).not.toMatch(/\n{3,}/)
+    expect(text).toMatch(/\n\n/)
+  })
+
+  it('conserva el equivalente al recortar por longitud', () => {
+    const quote = baseQuote({ conditions: 'Condición. '.repeat(500) })
+    const url = buildWhatsAppLink(quote, calculateQuote(quote), { includeUsd: true })
+
+    expect(url.length).toBeLessThanOrEqual(2048)
+    expect(decodeURIComponent(url)).toContain('Equivalente:')
+  })
 })

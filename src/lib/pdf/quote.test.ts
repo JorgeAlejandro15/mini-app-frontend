@@ -84,4 +84,42 @@ describe('generateQuotePdf', () => {
     expect(text).toContain('Cotizaci')
     expect((text.match(/Producto/g) ?? []).length).toBeGreaterThanOrEqual(2)
   })
+
+  it('imprime el total una sola vez', async () => {
+    const quote = baseQuote()
+    const text = await pdfText(await generateQuotePdf({ quote, calculation: calculateQuote(quote) }))
+
+    expect((text.match(/200,00/g) ?? []).length).toBe(1)
+  })
+
+  it('identifica la moneda en la cabecera', async () => {
+    const quote = baseQuote()
+    const text = await pdfText(await generateQuotePdf({ quote, calculation: calculateQuote(quote) }))
+
+    expect(text).toContain('COTIZACIÓN · CUP')
+  })
+
+  it('omite las filas de descuento y transporte en cero', async () => {
+    const quote = baseQuote({ transport: '0' })
+    const text = await pdfText(await generateQuotePdf({ quote, calculation: calculateQuote(quote) }))
+
+    expect(text).not.toContain('Transporte')
+    expect(text).not.toContain('Descuento')
+  })
+
+  it('imprime el cliente cuando solo tiene correo', async () => {
+    const quote = baseQuote({
+      client: { name: '', company: '', address: '', email: 'cliente@example.com' },
+    })
+    const text = await pdfText(await generateQuotePdf({ quote, calculation: calculateQuote(quote) }))
+
+    expect(text).toContain('cliente@example.com')
+  })
+
+  it('usa el fallback del negocio cuando está vacío', async () => {
+    const quote = baseQuote({ seller: { ...baseQuote().seller, businessName: '' } })
+    const text = await pdfText(await generateQuotePdf({ quote, calculation: calculateQuote(quote) }))
+
+    expect(text).toContain('Tu negocio')
+  })
 })

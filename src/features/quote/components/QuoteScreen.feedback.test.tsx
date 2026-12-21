@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '../../../lib/api/types'
-import { clearQuoteDraft } from '../lib/quoteDraft'
+import { createEmptyQuote } from '../constants'
+import { clearQuoteDraft, setQuoteDraft } from '../lib/quoteDraft'
 import { QuoteScreen } from './QuoteScreen'
 
 const mocks = vi.hoisted(() => ({
@@ -301,6 +302,39 @@ describe('QuoteScreen: estado y recuperación', () => {
     await user.click(screen.getByRole('button', { name: 'Eliminar producto 2' }))
 
     expect(screen.getByRole('button', { name: 'Deshacer' }).className).toContain('min-h-12')
+  })
+
+  it('enfoca el producto nuevo al completar desde el estado vacío', async () => {
+    const user = userEvent.setup()
+    setQuoteDraft({
+      ...createEmptyQuote(),
+      seller: { ...createEmptyQuote().seller, businessName: 'Taller Sur' },
+      items: [],
+    })
+    render(<QuoteScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Completar producto' }))
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText('Descripción'))
+    })
+  })
+
+  it('envía el flag del equivalente al compartir por WhatsApp', async () => {
+    const user = userEvent.setup()
+    render(<QuoteScreen />)
+
+    await user.type(screen.getByLabelText('Nombre del negocio'), 'Taller Sur')
+    await user.type(screen.getByLabelText('Descripción'), 'Camisa')
+    await user.type(screen.getByLabelText('Precio unitario'), '100')
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Incluir equivalente en USD al compartir' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Compartir resumen' }))
+
+    expect(mocks.openWhatsApp).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+      includeUsd: true,
+    })
   })
 
   it('explica el bloqueo con un texto que depende del permiso', async () => {
