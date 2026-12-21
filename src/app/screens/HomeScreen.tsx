@@ -118,7 +118,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
           aria-hidden="true"
         />
         <span>
-          Todo se calcula en tu teléfono. No guardamos tus productos ni tus
+          Todo se calcula en tu dispositivo. No guardamos tus productos ni tus
           clientes.
         </span>
       </p>
