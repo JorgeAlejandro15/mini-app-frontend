@@ -250,7 +250,7 @@ export function PurchaseSheet({
             <Button
               onClick={() => void start(canResume ? checkpoint : undefined)}
               disabled={!product || !hasSdk || busy || phase === 'success'}
-              className="flex-[2]"
+              className="flex-2"
             >
               {actionLabel}
             </Button>
