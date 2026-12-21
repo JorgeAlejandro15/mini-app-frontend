@@ -47,7 +47,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-ink/15 px-3 py-1.5 text-[11px] font-semibold tabular">
                 <Clock3 size={13} strokeWidth={2} aria-hidden="true" />
-                0,19 USD · 35 min
+                0,19 USD · 30 min
               </span>
             </div>
 

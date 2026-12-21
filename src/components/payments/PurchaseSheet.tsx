@@ -174,7 +174,7 @@ export function PurchaseSheet({
             <p className="text-xs text-muted">El servidor confirma el pago antes de desbloquear.</p>
             {selectedId === 'calculator' ? (
               <p className="mt-1 text-xs font-semibold text-brand">
-                1 pago · 3 informes · 35 min · resultados gratis
+                1 pago · informes descargables durante los 30 min · resultados gratis
               </p>
             ) : null}
           </div>

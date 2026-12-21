@@ -5,7 +5,7 @@ export function SessionInfo() {
     <InfoPopover
       variant="bar"
       label="Qué incluye"
-      text="Pago único de 0,19 USD. Tres modalidades, un informe por modalidad, 35 minutos. Resultados gratis."
+      text="Pago único de 0,19 USD: tres modalidades e informes descargables durante los 30 min. Resultados gratis."
     />
   )
 }

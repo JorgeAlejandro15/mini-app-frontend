@@ -7,12 +7,12 @@ import type { Product } from '../../lib/api/types'
 
 const product: Product = {
   id: 'calculator',
-  name: 'Calculadora (35 min)',
-  description: 'Desbloquea la calculadora durante 35 minutos.',
+  name: 'Calculadora (30 min)',
+  description: 'Desbloquea la calculadora durante 30 minutos.',
   priceCents: 19,
   price: '0.19',
   currency: 'USD',
-  grants: [{ type: 'calculator:session', ttlMinutes: 35 }],
+  grants: [{ type: 'calculator:session', ttlMinutes: 30 }],
 }
 
 describe('PurchaseSheet', () => {
@@ -31,7 +31,7 @@ describe('PurchaseSheet', () => {
         onPurchased={vi.fn()}
       />,
     )
-    expect(screen.getByText(/1 pago · 3 informes · 35 min · resultados gratis/)).toBeTruthy()
+    expect(screen.getByText(/1 pago · informes descargables durante los 30 min · resultados gratis/)).toBeTruthy()
     expect(screen.getByRole('dialog')).toBeTruthy()
     await user.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledTimes(1)

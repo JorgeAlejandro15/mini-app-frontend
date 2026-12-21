@@ -13,7 +13,7 @@ import type {
 export const CALCULATOR_PRODUCT_ID: ProductId = 'calculator'
 export const MAX_ITEMS_PER_MODE = 20
 export const MAX_LINES = 20
-export const SESSION_MINUTES = 35
+export const SESSION_MINUTES = 30
 export const DEFAULT_MARGIN_PERCENT = '30'
 export const DEFAULT_USD_RATE = '24'
 
