@@ -106,7 +106,7 @@ export function InfoPopover({
   }, [open, updatePlacement])
 
   return (
-    <span ref={containerRef} className="relative inline-flex align-middle">
+    <span ref={containerRef} className="relative inline-flex shrink-0 align-middle">
       <button
         ref={buttonRef}
         type="button"
@@ -131,7 +131,7 @@ export function InfoPopover({
         } ${open ? 'bg-brand-soft text-brand' : variant === 'bar' ? 'bg-surface-soft text-muted hover:bg-brand-soft hover:text-brand' : 'text-muted hover:bg-brand-soft hover:text-brand'}`}
       >
         {variant === 'bar' ? (
-          <span className="text-xs font-medium" aria-hidden="true">{label}</span>
+          <span className="whitespace-nowrap text-xs font-medium" aria-hidden="true">{label}</span>
         ) : null}
         <Info size={18} aria-hidden="true" />
       </button>

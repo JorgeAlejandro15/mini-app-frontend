@@ -259,6 +259,16 @@ describe('InfoPopover', () => {
     expect(button.className).not.toContain('size-12')
   })
 
+  it('no se comprime como ítem flex y la etiqueta no se parte', () => {
+    render(<InfoPopover text="Explicación de prueba" label="Qué incluye" variant="bar" />)
+    const button = screen.getByRole('button', { name: 'Qué incluye' })
+    const root = button.parentElement
+    const label = button.querySelector('span[aria-hidden="true"]')
+
+    expect(root?.className).toContain('shrink-0')
+    expect(label?.className).toContain('whitespace-nowrap')
+  })
+
   it('la variante bar cae abajo cuando no cabe encima', async () => {
     const user = userEvent.setup()
     const originalRect = HTMLElement.prototype.getBoundingClientRect
