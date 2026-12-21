@@ -66,7 +66,7 @@ describe('ActionBar', () => {
       <ActionBar
         context="Comercio · Producto 1 · 1 de 20"
         price="Este producto: 142,86 CUP"
-        time="35 min por sesión"
+        time="30 min por sesión"
         buttonLabel="Descargar informe PDF"
         buttonDisabled={false}
         onButton={vi.fn()}
@@ -74,7 +74,7 @@ describe('ActionBar', () => {
     )
 
     expect(screen.getByText('Este producto: 142,86 CUP').className).not.toContain('hidden')
-    expect(screen.getByText('35 min por sesión').className).toContain('min-[360px]:block')
+    expect(screen.getByText('30 min por sesión').className).toContain('min-[360px]:block')
     expect(screen.queryByText(/^Total:/)).toBeNull()
   })
 
@@ -85,7 +85,7 @@ describe('ActionBar', () => {
       <ActionBar
         context="Producción"
         price="Completa los datos para ver el precio."
-        time="35 min por sesión"
+        time="30 min por sesión"
         buttonLabel="Añade un ítem para empezar"
         buttonDisabled
         onButton={vi.fn()}

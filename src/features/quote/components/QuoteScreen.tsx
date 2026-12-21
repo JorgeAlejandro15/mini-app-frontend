@@ -26,6 +26,7 @@ import { nextDownloadRequestId } from '../lib/download'
 import { nextQuoteField } from '../lib/focus'
 import { getQuoteDraft, setQuoteDraft } from '../lib/quoteDraft'
 import { changeCurrency, hasQuoteChanges, withSuggestedConditions } from '../lib/quoteState'
+import { canIncludeUsd } from '../lib/document'
 import { openWhatsApp } from '../lib/share'
 import type { Quote, QuoteClient, QuoteItem, QuoteSeller } from '../types'
 import { QuoteItemsEditor } from './QuoteItemsEditor'
@@ -37,10 +38,12 @@ type ItemField = Exclude<keyof QuoteItem, 'id'>
 type CatalogStatus = 'loading' | 'ready' | 'error'
 type PriceIssue = 'offline' | 'no-product' | null
 
-const RATE_LABEL = 'Tasa de cambio (para productos en USD)'
+const RATE_LABEL = 'Tasa de cambio'
 
 export function QuoteScreen() {
   const [quote, setQuote] = useState<Quote>(() => getQuoteDraft() ?? createEmptyQuote())
+  const [includeUsd, setIncludeUsd] = useState(false)
+  const effectiveIncludeUsd = includeUsd && canIncludeUsd(quote)
   const [hasClient, setHasClient] = useState(() =>
     Boolean(quote.client.name || quote.client.company || quote.client.address || quote.client.email),
   )
@@ -184,7 +187,7 @@ export function QuoteScreen() {
     setTouched((previous) => ({ ...previous, [key]: true }))
   }
 
-  function touchAll() {
+  function touchAll(items: QuoteItem[] = quote.items) {
     setTouched((previous) => {
       const next = { ...previous }
       for (const key of [
@@ -195,7 +198,7 @@ export function QuoteScreen() {
       ]) {
         next[key] = true
       }
-      for (const item of quote.items) {
+      for (const item of items) {
         for (const field of ['description', 'quantity', 'unitPrice', 'discountPercent'] as const) {
           next[`${item.id}.${field}`] = true
         }
@@ -215,6 +218,15 @@ export function QuoteScreen() {
       }
       invalid.focus()
     })
+  }
+
+  function handleEditProducts() {
+    const items = quote.items.length > 0 ? quote.items : [createQuoteItem()]
+    if (quote.items.length === 0) {
+      setQuote((previous) => ({ ...previous, items }))
+    }
+    touchAll(items)
+    focusFirstInvalid()
   }
 
   function handleFormKeyDown(event: KeyboardEvent<HTMLFormElement>) {
@@ -292,13 +304,17 @@ export function QuoteScreen() {
 
   function updateCurrency(value: Quote['currency']) {
     setQuote((previous) => changeCurrency(previous, value))
+    setIncludeUsd(false)
     setRateNotice(true)
     setRateOpen(true)
   }
 
   function updateField(field: 'usdRate' | 'globalDiscount' | 'transport' | 'conditions', value: string) {
     touch(field)
-    if (field === 'usdRate') setRateNotice(false)
+    if (field === 'usdRate') {
+      setIncludeUsd(false)
+      setRateNotice(false)
+    }
     setQuote((previous) => ({ ...previous, [field]: value }))
   }
 
@@ -377,7 +393,7 @@ export function QuoteScreen() {
       <div className="app-gutter flex flex-col gap-1.5">
         <h1 className="text-[1.5rem] font-bold tracking-[-0.03em] text-ink">Nueva cotización</h1>
         <p className="text-[15px] text-muted">
-          Prepara un presupuesto listo para enviar. Todo queda en este teléfono.
+          Prepara un presupuesto listo para enviar. Todo queda en este dispositivo.
         </p>
         <p
           role={priceIssue ? 'alert' : undefined}
@@ -449,7 +465,7 @@ export function QuoteScreen() {
               <Disclosure title={RATE_LABEL} open={rateOpen} onToggle={setRateOpen}>
                 {rateNotice ? (
                   <p role="status" className="text-xs leading-relaxed text-muted">
-                    La tasa se limpió. Vuelve a escribirla para añadir productos de otra moneda.
+                    La tasa se limpió. Vuelve a escribirla para convertir productos o incluir el equivalente en USD.
                   </p>
                 ) : null}
                 <Field
@@ -458,7 +474,7 @@ export function QuoteScreen() {
                   onValueChange={(value) => updateField('usdRate', value)}
                   suffix={quote.currency}
                   inputRef={rateRef}
-                  hint="Solo se usa al traer productos de otra moneda."
+                  hint="Se usa al traer productos de otra moneda y para el equivalente en USD del resumen."
                 />
               </Disclosure>
             </div>
@@ -526,6 +542,9 @@ export function QuoteScreen() {
         quote={quote}
         calculation={calculation}
         omittedCount={omittedCount}
+        includeUsd={effectiveIncludeUsd}
+        onIncludeUsdChange={setIncludeUsd}
+        onEditProducts={handleEditProducts}
       />
 
       <div
@@ -597,7 +616,7 @@ export function QuoteScreen() {
             size="lg"
             fullWidth
             disabled={shareDisabled}
-            onClick={() => void openWhatsApp(quote, calculation)}
+            onClick={() => void openWhatsApp(quote, calculation, { includeUsd: effectiveIncludeUsd })}
             icon={<MessageCircle size={18} strokeWidth={2} aria-hidden="true" />}
           >
             Compartir resumen

@@ -112,7 +112,7 @@ export function CatalogEditor({
             label="Por qué hay un límite"
             text="El catálogo público debe cargar rápido: hasta 20 productos y 5 MB contando las fotos."
           />
-          <span>Las fotos se comprimen en tu teléfono antes de añadirse.</span>
+          <span>Las fotos se comprimen en tu dispositivo antes de añadirse.</span>
         </p>
       </section>
 

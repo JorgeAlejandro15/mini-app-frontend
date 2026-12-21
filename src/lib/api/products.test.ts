@@ -85,7 +85,7 @@ describe('fetchProducts', () => {
           {
             ...validProduct,
             grants: [
-              { type: 'calculator:session', ttlMinutes: 35 },
+              { type: 'calculator:session', ttlMinutes: 30 },
               { type: 'quotes', quantity: 1, ttlMinutes: 1440 },
               { type: 'catalog:publish', days: 30, ttlMinutes: 10080, publishBeforeDays: 7 },
             ],
@@ -97,7 +97,7 @@ describe('fetchProducts', () => {
     const products: Product[] = await fetchProducts()
 
     expect(products[0]?.grants).toEqual([
-      { type: 'calculator:session', ttlMinutes: 35 },
+      { type: 'calculator:session', ttlMinutes: 30 },
       { type: 'quotes', quantity: 1, ttlMinutes: 1440 },
       { type: 'catalog:publish', days: 30, ttlMinutes: 10080, publishBeforeDays: 7 },
     ])
@@ -109,7 +109,7 @@ describe('fetchProducts', () => {
     ['precio cero', { ...validProduct, price: '0' }],
     ['moneda distinta de USD', { ...validProduct, currency: 'EUR' }],
     ['priceCents no entero', { ...validProduct, priceCents: 1.5 }],
-    ['grant sin tipo', { ...validProduct, grants: [{ ttlMinutes: 35 }] }],
+    ['grant sin tipo', { ...validProduct, grants: [{ ttlMinutes: 30 }] }],
     ['grant sin ttl', { ...validProduct, grants: [{ type: 'quotes' }] }],
     ['grant con ttl cero', { ...validProduct, grants: [{ type: 'quotes', ttlMinutes: 0 }] }],
     ['grant con expiresAt en lugar de ttl', { ...validProduct, grants: [{ type: 'quotes', expiresAt }] }],

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { SessionInfo } from './SessionInfo'
+
+afterEach(cleanup)
 
 describe('SessionInfo', () => {
   it('no deja aria-controls pendiente y cierra con fuera/Escape/retapa', async () => {
@@ -22,5 +24,14 @@ describe('SessionInfo', () => {
     await user.click(button)
     await user.click(document.body)
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('explica que los informes se descargan durante la sesión', async () => {
+    const user = userEvent.setup()
+    render(<SessionInfo />)
+    await user.click(screen.getByRole('button', { name: 'Qué incluye' }))
+    expect(screen.getByRole('tooltip').textContent).toBe(
+      'Pago único de 0,19 USD: tres modalidades e informes descargables durante los 30 min. Resultados gratis.',
+    )
   })
 })

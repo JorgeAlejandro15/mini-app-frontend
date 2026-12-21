@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertCircle, Check, Info, X } from 'lucide-react'
 import { createPayment, validatePermission, verifyPayment } from '../../lib/api/payments'
@@ -48,7 +48,25 @@ export function PurchaseSheet({
     return saved?.productId === (initialProductId ?? products[0]?.id) ? saved : undefined
   })
   const [busy, setBusy] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const resetFeedback = useCallback(() => {
+    setPhase('idle')
+    setMessage(undefined)
+  }, [])
+
+  // CalculatorScreen mantiene la hoja montada. Al reabrir se descarta el estado
+  // de un intento terminado, pero se conserva el intento en curso y el
+  // checkpoint para reanudar.
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (open && !busy) resetFeedback()
+  }
+
+  const handleClose = useCallback(() => {
+    if (!busy) resetFeedback()
+    onClose()
+  }, [busy, onClose, resetFeedback])
 
   useEffect(() => {
     if (!open) return
@@ -62,7 +80,7 @@ export function PurchaseSheet({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        onClose()
+        handleClose()
         return
       }
       if (event.key !== 'Tab') return
@@ -83,7 +101,7 @@ export function PurchaseSheet({
       document.removeEventListener('keydown', onKeyDown)
       previous?.focus()
     }
-  }, [open, onClose])
+  }, [open, handleClose])
 
   useEffect(() => {
     if (!open) return
@@ -148,13 +166,15 @@ export function PurchaseSheet({
     if (outcome.kind === 'success') {
       saveCheckpoint(null)
       setCheckpoint(undefined)
+      resetFeedback()
+      setBusy(false)
       if (shouldCelebrate(outcome.kind)) void celebratePurchase()
       onPurchased(product.id)
     } else {
       setCheckpoint(outcome.checkpoint ?? undefined)
       saveCheckpoint(outcome.checkpoint ?? null)
+      setBusy(false)
     }
-    setBusy(false)
   }
 
   return createPortal(
@@ -174,13 +194,13 @@ export function PurchaseSheet({
             <p className="text-xs text-muted">El servidor confirma el pago antes de desbloquear.</p>
             {selectedId === 'calculator' ? (
               <p className="mt-1 text-xs font-semibold text-brand">
-                1 pago · 3 informes · 35 min · resultados gratis
+                1 pago · informes descargables durante los 30 min · resultados gratis
               </p>
             ) : null}
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Cerrar"
             className="flex size-12 items-center justify-center rounded-xl text-muted hover:bg-brand-soft"
           >
@@ -199,8 +219,7 @@ export function PurchaseSheet({
                   aria-pressed={item.id === selectedId}
                   onClick={() => {
                     setSelectedId(item.id)
-                    setPhase('idle')
-                    setMessage(undefined)
+                    resetFeedback()
                     setCheckpoint(undefined)
                     saveCheckpoint(null)
                   }}
@@ -244,13 +263,13 @@ export function PurchaseSheet({
 
         <div className="shrink-0 border-t border-line bg-surface pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={onClose} className="flex-1">
+            <Button variant="secondary" onClick={handleClose} className="flex-1">
               Cancelar
             </Button>
             <Button
               onClick={() => void start(canResume ? checkpoint : undefined)}
               disabled={!product || !hasSdk || busy || phase === 'success'}
-              className="flex-[2]"
+              className="flex-2"
             >
               {actionLabel}
             </Button>

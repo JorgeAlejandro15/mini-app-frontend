@@ -90,7 +90,7 @@ export function ReusableProductsPicker({ quote, onAdd, onEditRate }: ReusablePro
               variant="secondary"
               onClick={() => onAdd(product, unitPrice)}
               icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              className="!min-h-12 !px-3"
+              className="min-h-12! px-3!"
             >
               Añadir
             </Button>

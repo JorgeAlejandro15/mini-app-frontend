@@ -422,7 +422,7 @@ export function CalculatorScreen() {
       <ActionBar
         context={`${MODES.find(item => item.value === mode)?.label} · ${noun.chip} · ${active.items.length} de 20`}
         price={priceLabel}
-        time={entitlement.status === 'granted' ? sessionTimeLabel(countdown.remainingMs, countdown.expired) : '35 min por sesión'}
+        time={entitlement.status === 'granted' ? sessionTimeLabel(countdown.remainingMs, countdown.expired) : '30 min por sesión'}
         buttonLabel={buttonLabel}
         buttonDisabled={buttonDisabled}
         busy={downloading}
