@@ -230,6 +230,8 @@ describe('generateQuotePdf', () => {
     const last = pages.at(-1)!
     expect(last).toContain('Subtotal')
     expect(last).toContain('TOTAL')
+    expect(last).not.toContain('Cant.')
+    expect(last).not.toContain('P. unitario')
   })
 
   it('mueve totales y condiciones a una página nueva cuando la tabla llena la página', async () => {
@@ -271,6 +273,12 @@ describe('generateQuotePdf', () => {
       const page = pages.find((text) => text.includes(`Producto ${id}`))
       expect(page).toBeTruthy()
       expect(page).toContain(`FIN${id}`)
+    }
+    const tablePages = pages.filter((text) => /FIN\d\d/.test(text))
+    expect(tablePages.length).toBeGreaterThan(1)
+    for (const text of tablePages) {
+      expect(text).toContain('Cant.')
+      expect(text).toContain('P. unitario')
     }
   })
 })
