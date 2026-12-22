@@ -18,7 +18,7 @@ import { consumeQuoteGrant } from '../../../lib/permissions/store'
 import { useQuoteEntitlement } from '../../../lib/permissions/quote'
 import type { ReusableProduct } from '../../../lib/session/reusableProducts'
 import { consumeGrant } from '../../../lib/api/payments'
-import { createEmptyQuote, createQuoteItem } from '../constants'
+import { canAddQuoteItem, createEmptyQuote, createQuoteItem } from '../constants'
 import { calculateQuote, validateQuote } from '../lib/calculate'
 import { countQuoteErrors, omittedLinesLabel, quoteAction } from '../lib/action'
 import { formatQuotePriceLabel, quoteProductsStatus } from '../lib/catalog'
@@ -261,7 +261,11 @@ export function QuoteScreen() {
   }
 
   function addItem() {
-    setQuote((previous) => ({ ...previous, items: [...previous.items, createQuoteItem()] }))
+    setQuote((previous) =>
+      canAddQuoteItem(previous.items)
+        ? { ...previous, items: [...previous.items, createQuoteItem()] }
+        : previous,
+    )
   }
 
   function removeItem(id: string) {
@@ -293,13 +297,17 @@ export function QuoteScreen() {
   }
 
   function addReusableProduct(product: ReusableProduct, unitPrice: string) {
-    setQuote((previous) => ({
-      ...previous,
-      items: [
-        ...previous.items,
-        { ...createQuoteItem(), description: product.name, unitPrice },
-      ],
-    }))
+    setQuote((previous) =>
+      canAddQuoteItem(previous.items)
+        ? {
+            ...previous,
+            items: [
+              ...previous.items,
+              { ...createQuoteItem(), description: product.name, unitPrice },
+            ],
+          }
+        : previous,
+    )
   }
 
   function updateCurrency(value: Quote['currency']) {

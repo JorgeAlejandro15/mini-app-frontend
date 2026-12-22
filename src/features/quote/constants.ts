@@ -7,6 +7,15 @@ export const DEFAULT_PRESET_CONDITIONS = [
   'Precios sujetos a disponibilidad.',
 ] as const
 
+export const MAX_QUOTE_ITEMS = 20
+
+export const QUOTE_LIMIT_MESSAGE =
+  'Alcanzaste el máximo de 20 productos. Para añadir más, descarga esta cotización y crea una nueva.'
+
+export function canAddQuoteItem(items: QuoteItem[]): boolean {
+  return items.length < MAX_QUOTE_ITEMS
+}
+
 export function createQuoteItem(id: string = createId()): QuoteItem {
   return { id, description: '', quantity: '1', unitPrice: '', discountPercent: '0' }
 }
