@@ -103,6 +103,9 @@ describe('cotización: permiso agotado tras la descarga', () => {
     expect(screen.queryByRole('button', { name: 'Descargar PDF (1)' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Comprar para descargar' })).toBeTruthy()
     expect(mocks.consumeGrant).toHaveBeenCalledTimes(1)
+    expect(mocks.generateQuotePdf).toHaveBeenCalledWith(
+      expect.objectContaining({ generatedAt: expect.any(Date) }),
+    )
 
     const records = getPermissionsSnapshot().records
     expect(records).toHaveLength(1)

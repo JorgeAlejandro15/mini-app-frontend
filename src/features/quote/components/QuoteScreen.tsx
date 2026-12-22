@@ -368,7 +368,7 @@ export function QuoteScreen() {
 
     try {
       const { generateQuotePdf } = await import('../../../lib/pdf/quote')
-      const bytes = await generateQuotePdf({ quote, calculation })
+      const bytes = await generateQuotePdf({ quote, calculation, generatedAt: new Date() })
       const result = await consumeQuoteGrant(entitlement.orderId, (token) =>
         consumeGrant(token, 'quotes', requestId),
       )
