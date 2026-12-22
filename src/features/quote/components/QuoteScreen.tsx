@@ -260,7 +260,17 @@ export function QuoteScreen() {
     }))
   }
 
+  function clearUndo() {
+    if (undoTimer.current) {
+      window.clearTimeout(undoTimer.current)
+      undoTimer.current = null
+    }
+    setUndo(null)
+  }
+
   function addItem() {
+    if (!canAddQuoteItem(quote.items)) return
+    clearUndo()
     setQuote((previous) =>
       canAddQuoteItem(previous.items)
         ? { ...previous, items: [...previous.items, createQuoteItem()] }
@@ -271,7 +281,7 @@ export function QuoteScreen() {
   function removeItem(id: string) {
     const index = quote.items.findIndex((item) => item.id === id)
     if (quote.items.length <= 1 || index < 0) return
-    if (undoTimer.current) window.clearTimeout(undoTimer.current)
+    clearUndo()
     setUndo({ item: quote.items[index], index })
     undoTimer.current = window.setTimeout(() => setUndo(null), 5000)
     setQuote((previous) => ({
@@ -282,21 +292,25 @@ export function QuoteScreen() {
 
   function undoRemove() {
     if (!undo) return
-    if (undoTimer.current) window.clearTimeout(undoTimer.current)
+    const removed = undo
+    clearUndo()
+    if (!canAddQuoteItem(quote.items)) return
     setQuote((previous) => {
+      if (!canAddQuoteItem(previous.items)) return previous
       const items = [...previous.items]
-      items.splice(Math.min(undo.index, items.length), 0, undo.item)
+      items.splice(Math.min(removed.index, items.length), 0, removed.item)
       return { ...previous, items }
     })
     requestAnimationFrame(() => {
       document
-        .querySelector<HTMLElement>(`[data-item-id="${undo.item.id}"] input`)
+        .querySelector<HTMLElement>(`[data-item-id="${removed.item.id}"] input`)
         ?.focus()
     })
-    setUndo(null)
   }
 
   function addReusableProduct(product: ReusableProduct, unitPrice: string) {
+    if (!canAddQuoteItem(quote.items)) return
+    clearUndo()
     setQuote((previous) =>
       canAddQuoteItem(previous.items)
         ? {
@@ -559,7 +573,7 @@ export function QuoteScreen() {
         ref={barRef}
         className="sticky bottom-(--nav-h) z-20 border-t border-line bg-surface/95 py-3 backdrop-blur-sm app-gutter"
       >
-        {undo ? (
+        {undo && canAddQuoteItem(quote.items) ? (
           <p role="status" className="mb-2 text-xs font-medium text-muted">
             Producto eliminado ·{' '}
             <button

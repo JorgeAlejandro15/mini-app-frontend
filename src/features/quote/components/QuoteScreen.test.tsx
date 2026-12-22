@@ -95,6 +95,43 @@ describe('QuoteScreen', () => {
     ).toBe(true)
   })
 
+  it('no deja deshacer una eliminación tras volver a 20 con un producto manual', async () => {
+    const user = userEvent.setup()
+    setQuoteDraft(quoteWithItems(20))
+    render(<QuoteScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar producto 20' }))
+    expect(screen.getByText('19 de 20')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Deshacer' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Añadir producto' }))
+    expect(screen.getByText('20 de 20')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).toBeNull()
+    expect(screen.queryByDisplayValue('Producto 20')).toBeNull()
+  })
+
+  it('no deja deshacer una eliminación tras volver a 20 con un producto reutilizable', async () => {
+    const user = userEvent.setup()
+    publishProduct({
+      id: 'calc-1',
+      name: 'Camisa',
+      salePrice: '10',
+      currency: 'CUP',
+      source: 'calculator',
+    })
+    setQuoteDraft(quoteWithItems(20))
+    render(<QuoteScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar producto 20' }))
+    expect(screen.getByText('19 de 20')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Deshacer' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Añadir' }))
+    expect(screen.getByText('20 de 20')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).toBeNull()
+    expect(screen.queryByDisplayValue('Producto 20')).toBeNull()
+  })
+
   it('deshabilita los productos reutilizables al llegar a 20', async () => {
     const user = userEvent.setup()
     publishProduct({
