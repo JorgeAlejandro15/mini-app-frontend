@@ -9,7 +9,7 @@ const GENERATED = new Date('2026-11-27T00:00:00.000Z')
 
 const baseQuote = (overrides: Partial<Quote> = {}): Quote => ({
   seller: { businessName: 'Taller Sur', name: 'Ana', address: 'La Habana', phone: '555', email: '' },
-  client: { name: '', company: '', address: '', email: '' },
+  client: { name: '', company: '', address: '', phone: '', email: '' },
   currency: 'CUP',
   usdRate: '24',
   items: [{ id: 'i1', description: 'Camisa', quantity: '2', unitPrice: '100', discountPercent: '10' }],
@@ -96,7 +96,7 @@ describe('generateQuotePdf', () => {
 
   it('acepta texto largo sin fallar', async () => {
     const quote = baseQuote({
-      client: { name: 'x'.repeat(200), company: '', address: '', email: '' },
+      client: { name: 'x'.repeat(200), company: '', address: '', phone: '', email: '' },
       conditions: 'Condición larga. '.repeat(40),
     })
     const bytes = await generateQuotePdf({
@@ -166,9 +166,54 @@ describe('generateQuotePdf', () => {
     expect(text).not.toContain('Descuento')
   })
 
+  it('imprime el teléfono del cliente antes del correo', async () => {
+    const quote = baseQuote({
+      client: { name: '', company: '', address: '', phone: '+53 5 876 4321', email: 'cliente@example.com' },
+    })
+    const text = await pdfText(
+      await generateQuotePdf({
+        quote,
+        calculation: calculateQuote(quote),
+        generatedAt: GENERATED,
+      }),
+    )
+
+    const phoneIndex = text.indexOf('+53 5 876 4321')
+    const emailIndex = text.indexOf('cliente@example.com')
+    expect(phoneIndex).toBeGreaterThan(-1)
+    expect(emailIndex).toBeGreaterThan(phoneIndex)
+  })
+
+  it('no solapa los datos completos del cliente con la cabecera de la tabla', async () => {
+    const quote = baseQuote({
+      client: {
+        company: 'Cafetería El Patio',
+        name: 'Luis García',
+        address: 'Av. 5ta No. 12, Miramar',
+        phone: '+53 5 876 4321',
+        email: 'cliente@example.com',
+      },
+    })
+    const raw = await pdfText(
+      await generateQuotePdf({
+        quote,
+        calculation: calculateQuote(quote),
+        generatedAt: GENERATED,
+      }),
+    )
+
+    const emailIndex = raw.indexOf('cliente@example.com')
+    expect(emailIndex).toBeGreaterThan(-1)
+    const before = raw.slice(Math.max(0, emailIndex - 200), emailIndex)
+    const emailY = Number(
+      [...before.matchAll(/1 0 0 1 [\d.]+ ([\d.]+) Tm/g)].at(-1)?.[1],
+    )
+    expect(emailY).toBeGreaterThan(646.89)
+  })
+
   it('imprime el cliente cuando solo tiene correo', async () => {
     const quote = baseQuote({
-      client: { name: '', company: '', address: '', email: 'cliente@example.com' },
+      client: { name: '', company: '', address: '', phone: '', email: 'cliente@example.com' },
     })
     const text = await pdfText(
       await generateQuotePdf({

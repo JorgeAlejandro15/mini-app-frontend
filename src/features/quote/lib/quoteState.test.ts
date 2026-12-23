@@ -5,7 +5,7 @@ import { changeCurrency, hasQuoteChanges, withSuggestedConditions } from './quot
 
 const baseQuote = (overrides: Partial<Quote> = {}): Quote => ({
   seller: { businessName: 'Taller Sur', name: 'Ana', address: 'La Habana', phone: '555', email: '' },
-  client: { name: 'Carlos', company: 'Café', address: 'Havana', email: 'c@example.com' },
+  client: { name: 'Carlos', company: 'Café', address: 'Havana', phone: '555', email: 'c@example.com' },
   currency: 'CUP',
   usdRate: '24',
   items: [{ id: 'i1', description: 'Camisa', quantity: '2', unitPrice: '100', discountPercent: '0' }],
@@ -32,6 +32,7 @@ describe('hasQuoteChanges', () => {
 
     expect(hasQuoteChanges(empty)).toBe(false)
     expect(hasQuoteChanges({ ...empty, client: { ...empty.client, name: 'Ana' } })).toBe(true)
+    expect(hasQuoteChanges({ ...empty, client: { ...empty.client, phone: '555' } })).toBe(true)
     expect(hasQuoteChanges({ ...empty, transport: '5' })).toBe(true)
     expect(hasQuoteChanges({ ...empty, currency: 'USD', usdRate: '24' })).toBe(true)
     expect(hasQuoteChanges({ ...empty, discountMode: 'amount' })).toBe(true)

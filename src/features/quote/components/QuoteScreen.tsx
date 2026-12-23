@@ -45,7 +45,13 @@ export function QuoteScreen() {
   const [includeUsd, setIncludeUsd] = useState(false)
   const effectiveIncludeUsd = includeUsd && canIncludeUsd(quote)
   const [hasClient, setHasClient] = useState(() =>
-    Boolean(quote.client.name || quote.client.company || quote.client.address || quote.client.email),
+    Boolean(
+      quote.client.name ||
+        quote.client.company ||
+        quote.client.address ||
+        quote.client.phone ||
+        quote.client.email,
+    ),
   )
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [catalogProducts, setCatalogProducts] = useState<Product[]>([])

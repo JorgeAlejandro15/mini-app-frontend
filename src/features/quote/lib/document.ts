@@ -25,6 +25,17 @@ export function clientLines(quote: Quote): string[] {
     quote.client.company,
     quote.client.name,
     quote.client.address,
+    quote.client.phone,
+    quote.client.email,
+  ])
+}
+
+/** Líneas de cliente para el PDF: encabezado, dirección, teléfono y correo, como los datos del negocio. */
+export function clientPdfLines(quote: Quote): string[] {
+  return lines([
+    clientHeading(quote),
+    quote.client.address,
+    quote.client.phone,
     quote.client.email,
   ])
 }

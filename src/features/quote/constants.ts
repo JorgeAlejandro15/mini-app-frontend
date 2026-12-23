@@ -23,7 +23,7 @@ export function createQuoteItem(id: string = createId()): QuoteItem {
 export function createEmptyQuote(): Quote {
   return {
     seller: { businessName: '', name: '', address: '', phone: '', email: '' },
-    client: { name: '', company: '', address: '', email: '' },
+    client: { name: '', company: '', address: '', phone: '', email: '' },
     currency: 'CUP',
     usdRate: '24',
     items: [createQuoteItem()],

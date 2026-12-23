@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import {
   businessName,
-  clientLines,
+  clientPdfLines,
   quoteRows,
   sellerLines,
 } from '../../features/quote/lib/document'
@@ -138,7 +138,7 @@ export async function generateQuotePdf(input: {
     .slice(0, 4)
   drawLines(page, seller, MARGIN, blockY, 14, regular, 9, MUTED)
 
-  const client = clientLines(quote)
+  const client = clientPdfLines(quote)
     .map((line) => fitText(line, regular, 9, 237, 1)[0])
     .filter(Boolean)
     .slice(0, 4)
