@@ -18,7 +18,22 @@ export function sessionWarning(remainingMs: number): 'five' | 'one' | null {
 export function sessionTimeLabel(remainingMs: number, expired: boolean): string {
   if (expired || remainingMs <= 0) return 'Sesión terminada'
   if (remainingMs < 60_000) return 'Queda menos de 1 min'
+  if (remainingMs === 60_000) return 'Queda 1 min'
   return `Quedan ${remainingMinutes(remainingMs)} min`
+}
+
+/** Un único formateador para el contador y el aviso: nunca pueden divergir. */
+export function sessionWarningMessage(
+  remainingMs: number,
+  expired: boolean,
+  price?: string,
+): string | undefined {
+  if (expired) {
+    const action = price ? ` Reactiva la descarga por ${price}.` : ' Reactiva la descarga.'
+    return `La sesión terminó. Tus datos siguen aquí.${action}`
+  }
+  if (remainingMs <= 0 || !sessionWarning(remainingMs)) return undefined
+  return `${sessionTimeLabel(remainingMs, false)}. Descarga tu informe PDF.`
 }
 
 export function formatPayPrice(raw: string): string {
