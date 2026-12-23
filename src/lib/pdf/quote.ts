@@ -28,6 +28,8 @@ const TOTALS_GAP = 18
 const TOTALS_ROW_HEIGHT = 18
 const TOTAL_BAND_OFFSET = 12
 const TOTAL_BAND_HEIGHT = 38
+const CONDITIONS_DIVIDER_GAP = 12
+const CONDITIONS_TEXT_GAP = 16
 
 const INK = rgb(0x10 / 255, 0x1a / 255, 0x2c / 255)
 const MUTED = rgb(0x5a / 255, 0x69 / 255, 0x84 / 255)
@@ -220,11 +222,14 @@ export async function generateQuotePdf(input: {
   // Totales y condiciones
   const rows = quoteRows(calculation).filter((row) => row.label !== 'Total')
   const conditions = quote.conditions.trim()
+  // Desde el inicio del bloque hasta el borde inferior de la banda del total hay
+  // TOTALS_GAP + filas * TOTALS_ROW_HEIGHT + TOTAL_BAND_OFFSET * 2; con condiciones
+  // se reserva además el divisor y el espacio hasta su primera línea.
   const totalsHeight =
     TOTALS_GAP +
     rows.length * TOTALS_ROW_HEIGHT +
     TOTAL_BAND_OFFSET * 2 +
-    (conditions ? WRAP_LEADING : 0)
+    (conditions ? CONDITIONS_DIVIDER_GAP + CONDITIONS_TEXT_GAP : 0)
   if (y - totalsHeight < CONTENT_BOTTOM) {
     page = openSummaryPage()
   }
@@ -266,17 +271,24 @@ export async function generateQuotePdf(input: {
   )
 
   if (conditions) {
-    const startY = y - 24
+    const dividerY = y - TOTAL_BAND_OFFSET - CONDITIONS_DIVIDER_GAP
+    page.drawLine({
+      start: { x: MARGIN, y: dividerY },
+      end: { x: MARGIN + CONTENT_WIDTH, y: dividerY },
+      thickness: 0.5,
+      color: LINE,
+    })
+    const startY = dividerY - CONDITIONS_TEXT_GAP
     const availableLines = Math.max(0, Math.floor((startY - CONTENT_BOTTOM) / WRAP_LEADING) + 1)
     const conditionLines = fitText(
       `CONDICIONES: ${conditions}`,
-      regular,
-      9,
+      bold,
+      10,
       CONTENT_WIDTH,
       availableLines,
     )
     if (conditionLines.length > 0) {
-      drawLines(page, conditionLines, MARGIN, startY, WRAP_LEADING, regular, 9, MUTED)
+      drawLines(page, conditionLines, MARGIN, startY, WRAP_LEADING, bold, 10, MUTED)
     }
   }
 

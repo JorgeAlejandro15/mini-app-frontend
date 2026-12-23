@@ -194,6 +194,32 @@ describe('generateQuotePdf', () => {
     expect(text).toContain('Tu negocio')
   })
 
+  it('separa las condiciones del total con un divisor y espacio adicional', async () => {
+    const quote = baseQuote({ conditions: 'Válida por 15 días.' })
+    const raw = await pdfText(
+      await generateQuotePdf({
+        quote,
+        calculation: calculateQuote(quote),
+        generatedAt: GENERATED,
+      }),
+    )
+
+    const fullWidthLines = [...raw.matchAll(/48 ([\d.]+) m\s*547\.28 \1 l/g)]
+      .map((match) => Number(match[1]))
+      .filter((y) => y !== 68)
+    expect(fullWidthLines.length).toBeGreaterThanOrEqual(1)
+    const dividerY = Math.max(...fullWidthLines)
+
+    const condIndex = raw.indexOf('CONDICIONES:')
+    expect(condIndex).toBeGreaterThan(-1)
+    const beforeConditions = raw.slice(Math.max(0, condIndex - 200), condIndex)
+    const conditionY = Number(
+      [...beforeConditions.matchAll(/1 0 0 1 48 ([\d.]+) Tm/g)].at(-1)?.[1],
+    )
+    expect(conditionY).toBeLessThanOrEqual(dividerY - 16)
+    expect(dividerY).toBeGreaterThan(68)
+  })
+
   it('dibuja la fecha y Página 1 de 1 en el pie de una cotización de una página', async () => {
     const quote = baseQuote()
     const bytes = await generateQuotePdf({
