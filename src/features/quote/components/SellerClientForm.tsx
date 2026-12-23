@@ -117,13 +117,22 @@ export function SellerClientForm({
             inputMode="text"
             autoComplete="street-address"
           />
-          <Field
-            label="Correo"
-            value={client.email}
-            onValueChange={(value) => onClientChange('email', value)}
-            inputMode="email"
-            autoComplete="email"
-          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field
+              label="Teléfono del cliente"
+              value={client.phone}
+              onValueChange={(value) => onClientChange('phone', value)}
+              inputMode="tel"
+              autoComplete="tel"
+            />
+            <Field
+              label="Correo"
+              value={client.email}
+              onValueChange={(value) => onClientChange('email', value)}
+              inputMode="email"
+              autoComplete="email"
+            />
+          </div>
         </div>
       ) : null}
     </div>

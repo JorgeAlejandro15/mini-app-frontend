@@ -3,12 +3,26 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { QuoteScreen } from './QuoteScreen'
-import { clearQuoteDraft } from '../lib/quoteDraft'
+import { createEmptyQuote, createQuoteItem, QUOTE_LIMIT_MESSAGE } from '../constants'
+import { clearQuoteDraft, setQuoteDraft } from '../lib/quoteDraft'
+import { clearReusableProducts, publishProduct } from '../../../lib/session/reusableProducts'
 
 afterEach(() => {
   cleanup()
   clearQuoteDraft()
+  clearReusableProducts()
 })
+
+function quoteWithItems(count: number) {
+  const base = createEmptyQuote()
+  return {
+    ...base,
+    items: Array.from({ length: count }, (_, index) => ({
+      ...createQuoteItem(`i${index + 1}`),
+      description: `Producto ${index + 1}`,
+    })),
+  }
+}
 
 describe('QuoteScreen', () => {
   it('renderiza la pantalla de cotización', () => {
@@ -56,5 +70,92 @@ describe('QuoteScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Añadir cliente (opcional)' }))
 
     expect((screen.getByLabelText('Nombre del cliente') as HTMLInputElement).value).toBe('Ana')
+  })
+
+  it('muestra 20 de 20, deshabilita añadir y vuelve a habilitar al eliminar uno', async () => {
+    const user = userEvent.setup()
+    setQuoteDraft(quoteWithItems(20))
+    render(<QuoteScreen />)
+
+    expect(screen.getByText('20 de 20')).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: 'Añadir producto' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(screen.getByText(QUOTE_LIMIT_MESSAGE)).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar producto 20' }))
+    expect(screen.getByText('19 de 20')).toBeTruthy()
+    const add = screen.getByRole('button', { name: 'Añadir producto' }) as HTMLButtonElement
+    expect(add.disabled).toBe(false)
+
+    await user.click(add)
+    expect(screen.getByText('20 de 20')).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: 'Añadir producto' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+  })
+
+  it('no deja deshacer una eliminación tras volver a 20 con un producto manual', async () => {
+    const user = userEvent.setup()
+    setQuoteDraft(quoteWithItems(20))
+    render(<QuoteScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar producto 20' }))
+    expect(screen.getByText('19 de 20')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Deshacer' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Añadir producto' }))
+    expect(screen.getByText('20 de 20')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).toBeNull()
+    expect(screen.queryByDisplayValue('Producto 20')).toBeNull()
+  })
+
+  it('no deja deshacer una eliminación tras volver a 20 con un producto reutilizable', async () => {
+    const user = userEvent.setup()
+    publishProduct({
+      id: 'calc-1',
+      name: 'Camisa',
+      salePrice: '10',
+      currency: 'CUP',
+      source: 'calculator',
+    })
+    setQuoteDraft(quoteWithItems(20))
+    render(<QuoteScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar producto 20' }))
+    expect(screen.getByText('19 de 20')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Deshacer' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Añadir' }))
+    expect(screen.getByText('20 de 20')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).toBeNull()
+    expect(screen.queryByDisplayValue('Producto 20')).toBeNull()
+  })
+
+  it('deshabilita los productos reutilizables al llegar a 20', async () => {
+    const user = userEvent.setup()
+    publishProduct({
+      id: 'calc-1',
+      name: 'Camisa',
+      salePrice: '10',
+      currency: 'CUP',
+      source: 'calculator',
+    })
+    setQuoteDraft(quoteWithItems(20))
+    render(<QuoteScreen />)
+
+    const reusable = screen.getByRole('button', { name: 'Añadir' }) as HTMLButtonElement
+    expect(reusable.disabled).toBe(true)
+    expect(screen.getAllByText(QUOTE_LIMIT_MESSAGE).length).toBeGreaterThanOrEqual(1)
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar producto 20' }))
+    const enabled = screen.getByRole('button', { name: 'Añadir' }) as HTMLButtonElement
+    expect(enabled.disabled).toBe(false)
+    await user.click(enabled)
+
+    expect(screen.getByText('20 de 20')).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: 'Añadir' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
   })
 })

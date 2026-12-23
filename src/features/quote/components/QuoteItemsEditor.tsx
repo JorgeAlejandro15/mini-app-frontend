@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button'
 import { Field } from '../../../components/ui/Field'
 import { currencySymbol } from '../../../lib/money/currency'
 import type { CurrencyCode } from '../../../lib/money/currency'
+import { canAddQuoteItem, MAX_QUOTE_ITEMS, QUOTE_LIMIT_MESSAGE } from '../constants'
 import type { QuoteItem, QuoteValidationErrors } from '../types'
 
 type ItemField = Exclude<keyof QuoteItem, 'id'>
@@ -28,6 +29,7 @@ export function QuoteItemsEditor({
   children,
 }: QuoteItemsEditorProps) {
   const symbol = currencySymbol(currency)
+  const atLimit = !canAddQuoteItem(items)
 
   return (
     <div className="flex flex-col gap-4">
@@ -97,9 +99,23 @@ export function QuoteItemsEditor({
         })}
       </div>
 
-      <Button variant="ghost" fullWidth onClick={onAdd} icon={<Plus size={17} strokeWidth={2} aria-hidden="true" />}>
+      <p className="text-xs font-medium text-muted">
+        {items.length} de {MAX_QUOTE_ITEMS}
+      </p>
+      <Button
+        variant="ghost"
+        fullWidth
+        onClick={onAdd}
+        disabled={atLimit}
+        icon={<Plus size={17} strokeWidth={2} aria-hidden="true" />}
+      >
         Añadir producto
       </Button>
+      {atLimit ? (
+        <p role="status" className="text-xs leading-relaxed text-muted">
+          {QUOTE_LIMIT_MESSAGE}
+        </p>
+      ) : null}
     </div>
   )
 }

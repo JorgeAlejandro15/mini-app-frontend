@@ -16,7 +16,12 @@ import { useTransientStatus } from '../lib/useTransientStatus'
 import { useDownloadedReports } from '../lib/useDownloadedReports'
 import { usePriceCatalog } from '../lib/usePriceCatalog'
 import { calculatorPurchaseAction } from '../lib/purchase'
-import { invalidItemsLabel, priceView, sessionTimeLabel } from '../lib/statusView'
+import {
+  invalidItemsLabel,
+  priceView,
+  sessionTimeLabel,
+  sessionWarningMessage,
+} from '../lib/statusView'
 import { useSessionCountdown } from '../lib/useSessionCountdown'
 import type {
   BaseItemCalculation,
@@ -78,8 +83,8 @@ const TABLIST_LABELS: Record<CalculatorMode, string> = {
   services: 'Servicios',
 }
 
-const SESSION_ENDED_MESSAGE =
-  'La sesión terminó. Tus datos siguen aquí. Reactiva la descarga por 0,19 USD.'
+const sessionEndedMessage = (price?: string): string =>
+  sessionWarningMessage(0, true, price) ?? 'La sesión terminó. Tus datos siguen aquí.'
 
 const NOUNS: Record<CalculatorMode, { chip: string; plural: string; add: string; empty: string }> = {
   commerce: { chip: 'Producto', plural: 'productos', add: 'Añadir producto', empty: 'Aún no hay productos de Comercio' },
@@ -99,18 +104,20 @@ export function CalculatorScreen() {
   const [downloading, setDownloading] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const { status, show: showStatus, clear: clearStatus } = useTransientStatus()
+  const errorState = useTransientStatus()
   const undoState = useTransientStatus()
   const undo = undoState.status !== undefined
   const closeSheet = useCallback(() => setSheetOpen(false), [])
   const removedId = useRef<string | null>(null)
   const expiredMessage = entitlement.expired && entitlement.status === 'locked'
-    ? SESSION_ENDED_MESSAGE
+    ? sessionEndedMessage(catalog.price ?? undefined)
     : undefined
-  const warningMessage = countdown.warning === 'five'
-    ? 'Quedan 5 minutos para que termine la sesión.'
-    : countdown.warning === 'one'
-      ? 'Queda 1 minuto para que termine la sesión.'
-      : undefined
+  const warningMessage = sessionWarningMessage(
+    countdown.remainingMs,
+    countdown.expired,
+    catalog.price ?? undefined,
+  )
+  const alert = downloading ? undefined : expiredMessage ?? warningMessage
 
   const active: AnyItems = mode === 'commerce'
     ? commerce as AnyItems
@@ -154,6 +161,7 @@ export function CalculatorScreen() {
   function handleModeChange(next: CalculatorMode) {
     setMode(next)
     clearStatus()
+    errorState.clear()
     undoState.clear()
   }
 
@@ -204,9 +212,9 @@ export function CalculatorScreen() {
       const bytes = await generateCalculatorPdf(report)
       const latest = currentCalculatorEntitlement()
       if (latest.status !== 'granted') {
-        showStatus(
+        errorState.show(
           latest.expired
-            ? SESSION_ENDED_MESSAGE
+            ? sessionEndedMessage(catalog.price ?? undefined)
             : 'No pudimos confirmar el acceso. Inténtalo de nuevo.',
         )
         return
@@ -220,7 +228,7 @@ export function CalculatorScreen() {
           : `Informe de ${label} descargado.`,
       )
     } catch (error) {
-      showStatus(messageForDeliveryError(error))
+      errorState.show(messageForDeliveryError(error))
     } finally {
       setDownloading(false)
     }
@@ -230,7 +238,7 @@ export function CalculatorScreen() {
     if (active.session.invalidCount > 0) {
       active.touchAll()
       if (active.firstInvalidId) active.selectItem(active.firstInvalidId)
-      showStatus(`${invalidItemsLabel(active.session.invalidCount, 'Revisa')}.`)
+      errorState.show(`${invalidItemsLabel(active.session.invalidCount, 'Revisa')}.`)
       requestAnimationFrame(() => {
         const invalid = document.querySelector<HTMLElement>('[aria-invalid="true"]')
         const details = invalid?.closest('details') as HTMLDetailsElement | null
@@ -422,12 +430,17 @@ export function CalculatorScreen() {
       <ActionBar
         context={`${MODES.find(item => item.value === mode)?.label} · ${noun.chip} · ${active.items.length} de 20`}
         price={priceLabel}
-        time={entitlement.status === 'granted' ? sessionTimeLabel(countdown.remainingMs, countdown.expired) : '30 min por sesión'}
+        time={entitlement.status === 'granted'
+          ? sessionTimeLabel(countdown.remainingMs, countdown.expired)
+          : '30 min por sesión'}
         buttonLabel={buttonLabel}
         buttonDisabled={buttonDisabled}
         busy={downloading}
         onButton={handlePrimary}
-        status={downloading ? 'Generando PDF…' : status ?? expiredMessage ?? warningMessage}
+        status={status}
+        error={errorState.status}
+        alert={alert}
+        expired={Boolean(expiredMessage) || countdown.expired}
         undoLabel={undo ? `${noun.chip} eliminado` : undefined}
         onUndo={undo ? handleUndo : undefined}
       />

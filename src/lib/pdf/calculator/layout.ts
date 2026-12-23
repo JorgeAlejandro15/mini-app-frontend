@@ -6,10 +6,12 @@ import type {
 } from '../../../features/calculator/types'
 import type { CurrencyCode } from '../../money/currency'
 import { formatMoney } from '../../money/format'
+import { formatPdfDate } from '../footer'
 import { buildColumns, leftEdge, rightEdge, type ColumnMap } from '../grid'
 import { fitText, pdfSafeText } from '../text'
 import type { CalculatorReport, SummaryRow } from './types'
 export { PDF_FILE_NAMES } from './types'
+export { formatPdfDate as formatReportDate } from '../footer'
 
 const PAGE_WIDTH = 595.28
 const PAGE_HEIGHT = 841.89
@@ -56,12 +58,6 @@ const TITLES: Record<CalculatorMode, string> = {
 
 export function reportTitle(mode: CalculatorMode): string {
   return TITLES[mode]
-}
-
-export function formatReportDate(date: Date): string {
-  const day = String(date.getUTCDate()).padStart(2, '0')
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0')
-  return `${day}/${month}/${date.getUTCFullYear()}`
 }
 
 export function sanitizeReportText(text: string): string {
@@ -345,7 +341,7 @@ export async function renderPdf(
       thickness: 0.5,
       color: LINE,
     })
-    sheet.drawText(`Generado con QvaTools · ${formatReportDate(report.generatedAt)}`, {
+    sheet.drawText(`Generado con QvaTools · ${formatPdfDate(report.generatedAt)}`, {
       x: MARGIN,
       y: FOOTER_Y,
       size: 8,

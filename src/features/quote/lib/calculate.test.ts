@@ -5,7 +5,7 @@ import { calculateQuote, priceForQuote, validateQuote } from './calculate'
 
 const baseQuote = (overrides: Partial<Quote> = {}): Quote => ({
   seller: { businessName: 'Taller Sur', name: 'Ana', address: 'La Habana', phone: '555', email: '' },
-  client: { name: '', company: '', address: '', email: '' },
+  client: { name: '', company: '', address: '', phone: '', email: '' },
   currency: 'CUP',
   usdRate: '24',
   items: [{ id: 'i1', description: 'Camisa', quantity: '2', unitPrice: '100', discountPercent: '10' }],

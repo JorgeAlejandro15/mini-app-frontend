@@ -20,6 +20,7 @@ export function hasQuoteChanges(quote: Quote): boolean {
       quote.client.name ||
       quote.client.company ||
       quote.client.address ||
+      quote.client.phone ||
       quote.client.email ||
       quote.conditions ||
       quote.currency !== 'CUP' ||

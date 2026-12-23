@@ -5,7 +5,7 @@ import { buildWhatsAppLink } from './share'
 
 const baseQuote = (overrides: Partial<Quote> = {}): Quote => ({
   seller: { businessName: 'Taller Sur', name: 'Ana', address: 'La Habana', phone: '555', email: '' },
-  client: { name: '', company: '', address: '', email: '' },
+  client: { name: '', company: '', address: '', phone: '', email: '' },
   currency: 'CUP',
   usdRate: '24',
   items: [{ id: 'i1', description: 'Camisa', quantity: '2', unitPrice: '100', discountPercent: '10' }],
@@ -77,7 +77,7 @@ describe('buildWhatsAppLink', () => {
 
   it('no deja dos líneas en blanco entre el negocio y los productos', () => {
     const quote = baseQuote({
-      client: { name: '', company: '', address: '', email: '' },
+      client: { name: '', company: '', address: '', phone: '', email: '' },
     })
     const text = decodeURIComponent(
       buildWhatsAppLink(quote, calculateQuote(quote), { includeUsd: true }),

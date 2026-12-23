@@ -5,6 +5,7 @@ import { tryParseDecimal } from '../../../lib/money/decimal'
 import { parseDecimal } from '../../../lib/money/decimal'
 import { formatMoneyWithCode } from '../../../lib/money/format'
 import { getSnapshot, subscribe, type ReusableProduct } from '../../../lib/session/reusableProducts'
+import { canAddQuoteItem, QUOTE_LIMIT_MESSAGE } from '../constants'
 import { priceForQuote } from '../lib/calculate'
 import type { Quote } from '../types'
 
@@ -16,6 +17,7 @@ interface ReusableProductsPickerProps {
 
 export function ReusableProductsPicker({ quote, onAdd, onEditRate }: ReusableProductsPickerProps) {
   const products = useSyncExternalStore(subscribe, getSnapshot)
+  const atLimit = !canAddQuoteItem(quote.items)
 
   if (products.length === 0) {
     return (
@@ -60,6 +62,11 @@ export function ReusableProductsPicker({ quote, onAdd, onEditRate }: ReusablePro
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs font-medium text-muted">Disponibles en esta sesión</p>
+      {atLimit ? (
+        <p role="status" className="text-xs leading-relaxed text-muted">
+          {QUOTE_LIMIT_MESSAGE}
+        </p>
+      ) : null}
       {missingRate ? (
         <p className="text-xs leading-relaxed text-muted">
           Falta la tasa de cambio para añadir productos de otra moneda.
@@ -89,6 +96,7 @@ export function ReusableProductsPicker({ quote, onAdd, onEditRate }: ReusablePro
             <Button
               variant="secondary"
               onClick={() => onAdd(product, unitPrice)}
+              disabled={atLimit}
               icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
               className="min-h-12! px-3!"
             >

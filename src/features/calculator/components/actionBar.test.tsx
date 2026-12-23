@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ActionBar } from './ActionBar'
+
+afterEach(cleanup)
 
 describe('ActionBar', () => {
   it('muestra precio, tiempo y acción con estado accesible', async () => {
@@ -37,13 +39,35 @@ describe('ActionBar', () => {
         buttonLabel="Descargar informe PDF"
         buttonDisabled={false}
         onButton={vi.fn()}
-        status={message}
+        alert={message}
+        expired
       />,
     )
     const status = screen.getByText(message)
     expect(status.textContent).toBe(message)
+    expect(status.getAttribute('role')).toBe('alert')
     expect(status.className).not.toContain('truncate')
     expect(status.className).toContain('break-words')
+  })
+
+  it('da prioridad a la alerta sobre una confirmación y mantiene el contexto y el tiempo', () => {
+    render(
+      <ActionBar
+        context="Comercio · Producto 1 · 1 de 20"
+        price="Este producto: 125 CUP"
+        time="Quedan 3 min"
+        buttonLabel="Descargar informe PDF"
+        buttonDisabled={false}
+        onButton={vi.fn()}
+        alert="Quedan 3 min. Descarga tu informe PDF."
+        status="Producto añadido."
+      />,
+    )
+
+    expect(screen.getByText('Comercio · Producto 1 · 1 de 20')).toBeTruthy()
+    expect(screen.getByText('Quedan 3 min. Descarga tu informe PDF.')).toBeTruthy()
+    expect(screen.queryByText('Producto añadido.')).toBeNull()
+    expect(screen.getByText('Quedan 3 min').className).not.toContain('hidden')
   })
 
   it('marca aria-busy el botón mientras descarga', () => {
@@ -61,7 +85,25 @@ describe('ActionBar', () => {
     expect(screen.getByRole('button', { name: 'Generando PDF…' }).getAttribute('aria-busy')).toBe('true')
   })
 
-  it('muestra la etiqueta completa del precio y oculta el tiempo bajo 360 px', () => {
+  it('mantiene el error visible aunque haya un aviso de tiempo', () => {
+    render(
+      <ActionBar
+        context="Comercio · Producto 1 · 1 de 20"
+        price="Este producto: 125 CUP"
+        time="Quedan 3 min"
+        buttonLabel="Descargar informe PDF"
+        buttonDisabled={false}
+        onButton={vi.fn()}
+        alert="Quedan 3 min. Descarga tu informe PDF."
+        error="No pudimos entregar el archivo. Inténtalo de nuevo."
+      />,
+    )
+
+    expect(screen.getByText('No pudimos entregar el archivo. Inténtalo de nuevo.').getAttribute('role')).toBe('alert')
+    expect(screen.queryByText('Quedan 3 min. Descarga tu informe PDF.')).toBeNull()
+  })
+
+  it('muestra la etiqueta completa del precio y mantiene el tiempo visible', () => {
     render(
       <ActionBar
         context="Comercio · Producto 1 · 1 de 20"
@@ -74,7 +116,8 @@ describe('ActionBar', () => {
     )
 
     expect(screen.getByText('Este producto: 142,86 CUP').className).not.toContain('hidden')
-    expect(screen.getByText('30 min por sesión').className).toContain('min-[360px]:block')
+    expect(screen.getByText('30 min por sesión').className).not.toContain('hidden')
+    expect(screen.getByText('30 min por sesión').getAttribute('aria-live')).toBe('polite')
     expect(screen.queryByText(/^Total:/)).toBeNull()
   })
 

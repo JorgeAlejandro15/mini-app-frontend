@@ -39,4 +39,17 @@ describe('SellerClientForm', () => {
     expect(summary.className).toContain('min-h-12')
     expect(screen.getByLabelText('Teléfono').closest('details')?.open).toBe(false)
   })
+
+  it('coloca el teléfono del cliente antes del correo en dos columnas responsivas', () => {
+    renderForm(true)
+    const phone = screen.getByLabelText('Teléfono del cliente')
+    const grid = phone.closest('.grid')
+    const email = grid?.querySelector<HTMLInputElement>('input[inputmode="email"]')
+
+    expect(grid?.className).toContain('grid-cols-1')
+    expect(grid?.className).toContain('sm:grid-cols-2')
+    expect(email).toBeTruthy()
+    expect(phone.compareDocumentPosition(email!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(phone.getAttribute('inputmode')).toBe('tel')
+  })
 })
