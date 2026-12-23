@@ -68,14 +68,47 @@ describe('CalculatorScreen — bloqueo temporal de la descarga', () => {
     })
     mocks.useSessionCountdown.mockReturnValue({
       remainingMs: 30 * 60 * 1000,
+      remainingMinutes: 30,
       expired: false,
-      warning: undefined,
+      warning: null,
     })
   })
 
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
+  })
+
+  it('no anuncia una sesión terminada antes de comprar', () => {
+    mocks.useCalculatorEntitlement.mockReturnValue({
+      status: 'locked',
+      expired: false,
+      expiresAt: undefined,
+    })
+    mocks.useSessionCountdown.mockReturnValue({
+      remainingMs: 0,
+      remainingMinutes: 0,
+      expired: false,
+      warning: null,
+    })
+    render(<CalculatorScreen />)
+
+    expect(screen.queryByText(/La sesión terminó/)).toBeNull()
+    expect(screen.getByText('30 min por sesión')).toBeTruthy()
+  })
+
+  it('muestra el aviso y el contador con el mismo tiempo', () => {
+    mocks.useSessionCountdown.mockReturnValue({
+      remainingMs: 4 * 60_000 + 30_000,
+      remainingMinutes: 5,
+      expired: false,
+      warning: 'five',
+    })
+    render(<CalculatorScreen />)
+
+    expect(screen.getByText('Quedan 5 min. Descarga tu informe PDF.')).toBeTruthy()
+    expect(screen.getByText('Quedan 5 min')).toBeTruthy()
+    expect(screen.getByText('Quedan 5 min. Descarga tu informe PDF.').getAttribute('role')).toBe('status')
   })
 
   it('bloquea el informe PDF mientras se genera y evita una segunda descarga', async () => {
