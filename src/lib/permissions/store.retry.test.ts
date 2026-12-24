@@ -36,7 +36,42 @@ describe('initializePermissions con error transitorio', () => {
 
     expect(storage.read()).toHaveLength(1)
     expect(getPermissionsSnapshot().records).toHaveLength(0)
-    expect(isPermissionsReady()).toBe(false)
+    expect(isPermissionsReady()).toBe(true)
+  })
+
+  it('vuelve a validar un permiso pendiente en la siguiente inicialización', async () => {
+    const storage = memoryPermissionStorage([record])
+    configurePermissionStorage(storage)
+    const failing = vi.fn(async () => {
+      throw new ApiError('NETWORK', 0, 'Sin conexión.')
+    })
+
+    await initializePermissions(failing)
+    expect(isPermissionsReady()).toBe(true)
+    expect(getPermissionsSnapshot().records).toHaveLength(0)
+
+    await initializePermissions(async () => ({
+      orderId: record.orderId,
+      productId: record.productId,
+      permissionExpiresAt: record.permissionExpiresAt,
+      grants: record.grants,
+    }))
+
+    expect(getPermissionsSnapshot().records).toHaveLength(1)
+    expect(isPermissionsReady()).toBe(true)
+  })
+
+  it('expone locked y no checking cuando hay un permiso pendiente sin validar', async () => {
+    const { getCatalogEntitlement } = await import('./catalog')
+    configurePermissionStorage(memoryPermissionStorage([record]))
+
+    await initializePermissions(async () => {
+      throw new ApiError('NETWORK', 0, 'Sin conexión.')
+    })
+
+    expect(
+      getCatalogEntitlement(getPermissionsSnapshot(), isPermissionsReady()),
+    ).toEqual({ status: 'locked' })
   })
 
   it('sí descarta un permiso rechazado por el backend', async () => {
