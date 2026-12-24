@@ -145,6 +145,17 @@ export function CatalogResult({ snapshot, onCreateAnother }: CatalogResultProps)
     }
   }
 
+  async function shareOnWhatsApp() {
+    setActionError(undefined)
+    try {
+      await openExternalLink(
+        buildCatalogShareLink(publicUrl, snapshot.catalog.businessName),
+      )
+    } catch {
+      setActionError('No pudimos abrir WhatsApp. Intenta de nuevo.')
+    }
+  }
+
   async function copyLink() {
     const ok = await copyText(publicUrl)
     setCopied(ok)
@@ -234,7 +245,7 @@ export function CatalogResult({ snapshot, onCreateAnother }: CatalogResultProps)
         </Button>
         <Button
           variant="secondary"
-          onClick={() => void openExternalLink(buildCatalogShareLink(publicUrl, snapshot.catalog.businessName))}
+          onClick={() => void shareOnWhatsApp()}
           icon={<MessageCircle size={18} aria-hidden="true" />}
         >
           Compartir por WhatsApp

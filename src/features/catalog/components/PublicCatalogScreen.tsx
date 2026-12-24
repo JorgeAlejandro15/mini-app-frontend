@@ -112,6 +112,7 @@ export function PublicCatalogScreen({ slug }: PublicCatalogScreenProps) {
   )
   const [reloadKey, setReloadKey] = useState(0)
   const [contactError, setContactError] = useState<string>()
+  const [footerLinkError, setFooterLinkError] = useState<string>()
 
   useEffect(() => {
     if (!isValidCatalogSlug(slug)) return
@@ -142,6 +143,15 @@ export function PublicCatalogScreen({ slug }: PublicCatalogScreenProps) {
       document.title = previous
     }
   }, [businessName])
+
+  async function openQvaTools() {
+    setFooterLinkError(undefined)
+    try {
+      await openExternalLink(QVATOOLS_URL)
+    } catch {
+      setFooterLinkError('No pudimos abrir el enlace. Intenta de nuevo.')
+    }
+  }
 
   if (state.status === 'loading') {
     return <LoadingState />
@@ -240,13 +250,18 @@ export function PublicCatalogScreen({ slug }: PublicCatalogScreenProps) {
             className="font-medium text-brand underline decoration-brand/40 underline-offset-2 hover:decoration-brand"
             onClick={(event) => {
               event.preventDefault()
-              void openExternalLink(QVATOOLS_URL)
+              void openQvaTools()
             }}
           >
             QvaTools
           </a>{' '}
           · Catálogo público
         </p>
+        {footerLinkError ? (
+          <p role="alert" className="mt-2 text-xs text-danger">
+            {footerLinkError}
+          </p>
+        ) : null}
       </footer>
     </div>
   )

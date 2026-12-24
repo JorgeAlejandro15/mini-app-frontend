@@ -83,4 +83,18 @@ describe('PublicCatalogScreen', () => {
     await user.click(link)
     expect(openExternalLink).toHaveBeenCalledWith('https://www.qvapay.com/apps/qvatools')
   })
+
+  it('muestra un error si no se puede abrir el enlace del pie', async () => {
+    const user = userEvent.setup()
+    fetchPublicCatalog.mockResolvedValueOnce(catalogResponse)
+    openExternalLink.mockRejectedValueOnce(new Error('blocked'))
+    render(<PublicCatalogScreen slug="AAAAAAAAAAAAAAAAAAAAAA" />)
+
+    const link = await screen.findByRole('link', { name: 'QvaTools' })
+    await user.click(link)
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'No pudimos abrir el enlace. Intenta de nuevo.',
+    )
+  })
 })

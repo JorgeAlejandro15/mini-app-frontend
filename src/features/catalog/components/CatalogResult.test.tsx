@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   generateCatalogPdf: vi.fn(),
   deliverBytes: vi.fn(),
   deliverText: vi.fn(),
+  openExternalLink: vi.fn(),
 }))
 
 vi.mock('../../../lib/qr/generate', () => ({
@@ -25,6 +26,10 @@ vi.mock('../../../lib/pdf/catalog', () => ({
 vi.mock('../../../lib/delivery/deliver', () => ({
   deliverBytes: mocks.deliverBytes,
   deliverText: mocks.deliverText,
+}))
+
+vi.mock('../../../lib/qvapay/sdk', () => ({
+  openExternalLink: mocks.openExternalLink,
 }))
 
 function snapshot(): PublishedCatalogSnapshot {
@@ -173,6 +178,18 @@ describe('CatalogResult — bloqueo temporal de descargas', () => {
       expect.any(String),
       'catalogo-taller-sur.json',
       'application/json',
+    )
+  })
+
+  it('muestra un error si no se puede abrir WhatsApp', async () => {
+    const user = userEvent.setup()
+    mocks.openExternalLink.mockRejectedValueOnce(new Error('blocked'))
+    renderResult()
+
+    await user.click(screen.getByRole('button', { name: 'Compartir por WhatsApp' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'No pudimos abrir WhatsApp. Intenta de nuevo.',
     )
   })
 })
