@@ -14,7 +14,8 @@ import { currencySymbol, CURRENCIES } from '../../../lib/money/currency'
 import { formatMoneyWithCode } from '../../../lib/money/format'
 import { deliverBytes, type DeliveryOutcome } from '../../../lib/delivery/deliver'
 import { messageForDeliveryError } from '../../../lib/delivery/errors'
-import { consumeQuoteGrant } from '../../../lib/permissions/store'
+import { consumeQuoteGrant, removePermission } from '../../../lib/permissions/store'
+import { isDefinitivePermissionError } from '../../../lib/payments/errors'
 import { useQuoteEntitlement } from '../../../lib/permissions/quote'
 import type { ReusableProduct } from '../../../lib/session/reusableProducts'
 import { consumeGrant } from '../../../lib/api/payments'
@@ -389,6 +390,12 @@ export function QuoteScreen() {
     try {
       const { generateQuotePdf } = await import('../../../lib/pdf/quote')
       const bytes = await generateQuotePdf({ quote, calculation, generatedAt: new Date() })
+      const slug =
+        quote.seller.businessName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'cotizacion'
+      const outcome = await deliverBytes(bytes, `cotizacion-${slug}.pdf`, 'application/pdf')
       const result = await consumeQuoteGrant(entitlement.orderId, (token) =>
         consumeGrant(token, 'quotes', requestId),
       )
@@ -396,15 +403,13 @@ export function QuoteScreen() {
         setDownloadError('No pudimos descontar la descarga. Inténtalo de nuevo.')
         return
       }
-      const slug =
-        quote.seller.businessName
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '') || 'cotizacion'
-      const outcome = await deliverBytes(bytes, `cotizacion-${slug}.pdf`, 'application/pdf')
       setConsumeRequestId(null)
       setDownloadOutcome(outcome)
     } catch (error) {
+      if (isDefinitivePermissionError(error)) {
+        removePermission(entitlement.orderId)
+        setConsumeRequestId(null)
+      }
       setDownloadError(messageForDeliveryError(error))
     } finally {
       setDownloading(false)
@@ -421,7 +426,7 @@ export function QuoteScreen() {
       <div className="app-gutter flex flex-col gap-1.5">
         <h1 className="text-[1.5rem] font-bold tracking-[-0.03em] text-ink">Nueva cotización</h1>
         <p className="text-[15px] text-muted">
-          Prepara un presupuesto listo para enviar. Todo queda en este dispositivo.
+          La cotización se genera en tu dispositivo. Tus datos de clientes y productos no se envían al servidor.
         </p>
         <p
           role={priceIssue ? 'alert' : undefined}

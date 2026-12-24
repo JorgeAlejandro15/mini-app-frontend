@@ -39,6 +39,16 @@ export function isUserCancelled(error: unknown): boolean {
   return errorCodeOf(error) === 'USER_CANCELLED'
 }
 
+export function isDefinitivePermissionError(error: unknown): boolean {
+  const code = errorCodeOf(error)
+  return (
+    code === 'PERMISSION_INVALID' ||
+    code === 'PERMISSION_EXPIRED' ||
+    code === 'PERMISSION_ALREADY_USED' ||
+    code === 'PERMISSION_REQUIRED'
+  )
+}
+
 export function isTerminalPaymentError(error: unknown): boolean {
   const code = errorCodeOf(error)
   return (
