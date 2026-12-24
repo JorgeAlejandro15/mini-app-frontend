@@ -1,11 +1,17 @@
 import { InfoPopover } from '../../../components/ui/InfoPopover'
 
-export function SessionInfo() {
+interface Props {
+  price?: string | null
+  minutes?: number
+}
+
+export function SessionInfo({ price, minutes = 30 }: Props) {
+  const prefix = price ? `Pago único de ${price}` : 'Pago único'
   return (
     <InfoPopover
       variant="bar"
       label="Qué incluye"
-      text="Pago único de 0,19 USD: tres modalidades e informes descargables durante los 30 min. Resultados gratis."
+      text={`${prefix}: tres modalidades e informes descargables durante los ${minutes} min. Resultados gratis.`}
     />
   )
 }

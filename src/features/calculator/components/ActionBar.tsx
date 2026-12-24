@@ -18,6 +18,8 @@ interface Props {
   expired?: boolean
   undoLabel?: string
   onUndo?: () => void
+  sessionPrice?: string | null
+  sessionMinutes?: number
 }
 
 export function ActionBar({
@@ -34,6 +36,8 @@ export function ActionBar({
   expired = false,
   undoLabel,
   onUndo,
+  sessionPrice,
+  sessionMinutes,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null)
 
@@ -57,7 +61,7 @@ export function ActionBar({
       <div className="flex flex-col gap-1">
         <div className="action-bar-optional flex items-start justify-between gap-3">
           <p className="min-w-0 break-words text-xs text-muted">{context}</p>
-          <SessionInfo />
+          <SessionInfo price={sessionPrice} minutes={sessionMinutes} />
         </div>
         {notice ? (
           <p
