@@ -36,6 +36,9 @@ function makeDeps(overrides: Partial<PurchaseDeps> = {}): PurchaseDeps & {
   sleep: ReturnType<typeof vi.fn>
   onPhase: ReturnType<typeof vi.fn>
   onCheckpoint: ReturnType<typeof vi.fn>
+  loadIdempotencyKey: ReturnType<typeof vi.fn>
+  saveIdempotencyKey: ReturnType<typeof vi.fn>
+  clearIdempotencyKey: ReturnType<typeof vi.fn>
 } {
   return {
     create: vi.fn(async () => created),
@@ -45,6 +48,9 @@ function makeDeps(overrides: Partial<PurchaseDeps> = {}): PurchaseDeps & {
     save: vi.fn(),
     onPhase: vi.fn(),
     onCheckpoint: vi.fn(),
+    loadIdempotencyKey: vi.fn(() => null),
+    saveIdempotencyKey: vi.fn(),
+    clearIdempotencyKey: vi.fn(),
     newIdempotencyKey: () => 'idem-1',
     sleep: vi.fn(async () => {}),
     maxVerifyAttempts: 2,
@@ -58,6 +64,9 @@ function makeDeps(overrides: Partial<PurchaseDeps> = {}): PurchaseDeps & {
     sleep: ReturnType<typeof vi.fn>
     onPhase: ReturnType<typeof vi.fn>
     onCheckpoint: ReturnType<typeof vi.fn>
+    loadIdempotencyKey: ReturnType<typeof vi.fn>
+    saveIdempotencyKey: ReturnType<typeof vi.fn>
+    clearIdempotencyKey: ReturnType<typeof vi.fn>
   }
 }
 
@@ -158,5 +167,135 @@ describe('runPurchase', () => {
     expect(outcome.kind).toBe('error')
     expect(outcome.message).toMatch(/validar el permiso/i)
     expect(deps.save).not.toHaveBeenCalled()
+  })
+
+  it('persiste el checkpoint justo después de create y antes de pay', async () => {
+    const deps = makeDeps()
+
+    await runPurchase(deps, 'quote')
+
+    expect(deps.onCheckpoint.mock.invocationCallOrder[0]).toBeLessThan(
+      deps.pay.mock.invocationCallOrder[0],
+    )
+    expect(deps.onCheckpoint).toHaveBeenCalledWith({
+      orderId: 'o-1',
+      transactionUuid: 't-1',
+      productId: 'quote',
+      paid: false,
+      idempotencyKey: 'idem-1',
+      status: 'pending',
+    })
+  })
+
+  it('reutiliza la clave de idempotencia pendiente si create falló antes', async () => {
+    const deps = makeDeps({
+      loadIdempotencyKey: vi.fn(() => 'idem-previo'),
+    })
+
+    await runPurchase(deps, 'quote')
+
+    expect(deps.saveIdempotencyKey).toHaveBeenCalledWith('quote', 'idem-previo')
+    expect(deps.create).toHaveBeenCalledWith('quote', 'idem-previo')
+    expect(deps.clearIdempotencyKey).toHaveBeenCalledTimes(1)
+  })
+
+  it('guarda una clave nueva antes de crear si no había pendiente', async () => {
+    const deps = makeDeps()
+
+    await runPurchase(deps, 'quote')
+
+    expect(deps.saveIdempotencyKey).toHaveBeenCalledWith('quote', 'idem-1')
+    expect(deps.saveIdempotencyKey.mock.invocationCallOrder[0]).toBeLessThan(
+      deps.create.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('consulta verify si payInvoice devuelve NOT_ALLOWED y concede si el backend ya confirmó el pago', async () => {
+    const deps = makeDeps({
+      pay: vi.fn(async () => {
+        throw { code: 'NOT_ALLOWED', message: 'no' }
+      }),
+    })
+
+    const outcome = await runPurchase(deps, 'quote')
+
+    expect(outcome.kind).toBe('success')
+    expect(deps.verify).toHaveBeenCalledWith('o-1', 't-1')
+    expect(deps.save).toHaveBeenCalledTimes(1)
+  })
+
+  it('informa NOT_ALLOWED sin guardar permiso si verify sigue pendiente', async () => {
+    const deps = makeDeps({
+      pay: vi.fn(async () => {
+        throw { code: 'NOT_ALLOWED', message: 'no' }
+      }),
+      verify: vi.fn(async () => {
+        throw { code: 'PAYMENT_PENDING', retryAfterSeconds: 5 }
+      }),
+    })
+
+    const outcome = await runPurchase(deps, 'quote')
+
+    expect(outcome.kind).toBe('error')
+    expect(outcome.message).toMatch(/no permite el pago desde esta vista/)
+    expect(outcome.checkpoint).toBeDefined()
+    expect(deps.sleep).not.toHaveBeenCalled()
+    expect(deps.save).not.toHaveBeenCalled()
+  })
+
+  it.each(['PAYMENT_CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_EXPIRED'])(
+    'no devuelve checkpoint tras %s',
+    async (code) => {
+      const deps = makeDeps({
+        verify: vi.fn(async () => {
+          throw { code, message: 'El pago terminó.' }
+        }),
+      })
+
+      const outcome = await runPurchase(deps, 'quote')
+
+      expect(outcome.kind).toBe('error')
+      expect(outcome.checkpoint).toBeUndefined()
+    },
+  )
+
+  it('conserva el checkpoint cuando el pago queda pendiente', async () => {
+    const deps = makeDeps({
+      verify: vi.fn(async () => {
+        throw { code: 'PAYMENT_PENDING', retryAfterSeconds: 1 }
+      }),
+    })
+
+    const outcome = await runPurchase(deps, 'quote')
+
+    expect(outcome.kind).toBe('pending')
+    expect(outcome.checkpoint).toMatchObject({
+      orderId: 'o-1',
+      paid: true,
+    })
+  })
+
+  it('devuelve cancelled ante un AbortSignal abortado antes de crear', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const deps = makeDeps({ signal: controller.signal })
+
+    const outcome = await runPurchase(deps, 'quote')
+
+    expect(outcome).toEqual({ kind: 'cancelled' })
+    expect(deps.create).not.toHaveBeenCalled()
+  })
+
+  it('trata create ABORTED como cancelación y conserva la clave pendiente', async () => {
+    const deps = makeDeps({
+      create: vi.fn(async () => {
+        throw { code: 'ABORTED' }
+      }),
+    })
+
+    const outcome = await runPurchase(deps, 'quote')
+
+    expect(outcome.kind).toBe('cancelled')
+    expect(deps.clearIdempotencyKey).not.toHaveBeenCalled()
   })
 })

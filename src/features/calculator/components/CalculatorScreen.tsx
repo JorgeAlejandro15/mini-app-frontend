@@ -7,6 +7,7 @@ import {
   useCalculatorEntitlement,
 } from '../../../lib/permissions/calculator'
 import { clearLastExpiredCalculatorGrant } from '../../../lib/permissions/store'
+import { calculatorSessionMinutes } from '../../../lib/products/pricing'
 import { deliverBytes } from '../../../lib/delivery/deliver'
 import { messageForDeliveryError } from '../../../lib/delivery/errors'
 import { CALCULATOR_PRODUCT_ID, defaultUsdRateForCurrency } from '../constants'
@@ -432,7 +433,7 @@ export function CalculatorScreen() {
         price={priceLabel}
         time={entitlement.status === 'granted'
           ? sessionTimeLabel(countdown.remainingMs, countdown.expired)
-          : '30 min por sesión'}
+          : `${calculatorSessionMinutes(catalog.product)} min por sesión`}
         buttonLabel={buttonLabel}
         buttonDisabled={buttonDisabled}
         busy={downloading}
@@ -443,6 +444,8 @@ export function CalculatorScreen() {
         expired={Boolean(expiredMessage) || countdown.expired}
         undoLabel={undo ? `${noun.chip} eliminado` : undefined}
         onUndo={undo ? handleUndo : undefined}
+        sessionPrice={catalog.price}
+        sessionMinutes={calculatorSessionMinutes(catalog.product)}
       />
 
       <PurchaseSheet

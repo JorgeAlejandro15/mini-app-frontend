@@ -117,3 +117,19 @@ describe('validatePermission', () => {
     await expect(validatePermission('malo')).rejects.toBeInstanceOf(ApiError)
   })
 })
+
+describe('señales de aborto', () => {
+  it('reenvía la señal de aborto en create y verify', async () => {
+    const controller = new AbortController()
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ orderId: 'o-1', transactionUuid: 't-1', status: 'paid', permission: 'jwt' }, 201),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await createPayment('quote', 'idem-1', controller.signal)
+    await verifyPayment('o-1', 't-1', controller.signal)
+
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal)
+    expect(fetchMock.mock.calls[1][1].signal).toBe(controller.signal)
+  })
+})

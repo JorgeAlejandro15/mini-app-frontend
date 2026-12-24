@@ -158,7 +158,7 @@ async function performInitialization(
   storage.write([...nextValidated, ...nextPending])
   records = nextValidated
   snapshot = { records }
-  if (runRevision === revision) ready = nextPending.length === 0
+  if (runRevision === revision) ready = true
   if (expiredGrant) lastExpiredCalculatorGrant = expiredGrant
   notify()
 }

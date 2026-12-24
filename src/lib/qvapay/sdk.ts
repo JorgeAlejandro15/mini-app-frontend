@@ -1,4 +1,11 @@
-import type { QvaPaySDK, QvaPayTheme, ThemeMode } from './types'
+import type {
+  HeaderAction,
+  HeaderState,
+  MainButtonState,
+  QvaPaySDK,
+  QvaPayTheme,
+  ThemeMode,
+} from './types'
 
 export function isThemeMode(value: unknown): value is ThemeMode {
   return value === 'light' || value === 'dark'
@@ -121,28 +128,78 @@ export async function applyNativeChrome(mode: ThemeMode): Promise<void> {
   }
 }
 
-/** Subtítulo de la barra nativa; una línea, máximo 48 caracteres. */
-export async function setNativeSubtitle(subtitle: string | null): Promise<void> {
-  const sdk = getQvaPay()
-  if (!sdk?.ui?.header) return
-
+/** Estado del botón principal nativo; devuelve false si el SDK no lo soporta o falla. */
+export async function setNativeMainButton(
+  state: MainButtonState | null,
+): Promise<boolean> {
+  const button = getQvaPay()?.ui?.mainButton
+  if (!button) return false
   try {
-    await sdk.ui.header.set({ subtitle: subtitle?.slice(0, 48) ?? null })
+    await button.set(state ?? { visible: false })
+    return true
   } catch {
-    // Parámetros inválidos o versión antigua: la navegación sigue funcionando.
+    return false
   }
 }
 
-/** Abre enlaces públicos con el navegador nativo cuando estamos dentro de QvaPay. */
+/** Estado de la cabecera nativa; devuelve false si el SDK no lo soporta o falla. */
+export async function setNativeHeaderState(
+  state: HeaderState,
+): Promise<boolean> {
+  const header = getQvaPay()?.ui?.header
+  if (!header) return false
+  try {
+    await header.set(state)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Subtítulo de la barra nativa; una línea, máximo 48 caracteres. */
+export async function setNativeSubtitle(subtitle: string | null): Promise<void> {
+  await setNativeHeaderState({ subtitle: subtitle?.slice(0, 48) ?? null })
+}
+
+/** Acciones de la cabecera nativa; normaliza una lista vacía a null. */
+export async function setNativeHeaderActions(
+  actions: HeaderAction[] | null,
+): Promise<boolean> {
+  return setNativeHeaderState({ actions: actions?.length ? actions : null })
+}
+
+/** Suscribe acciones de la cabecera nativa y devuelve el unsubscribe. */
+export function watchNativeHeaderActions(
+  handler: (id: string) => void,
+): () => void {
+  const sdk = getQvaPay()
+  if (!sdk?.on) return () => {}
+  const listener = (payload: unknown) => {
+    const id = (payload as Partial<HeaderAction> | null)?.id
+    if (typeof id === 'string') handler(id)
+  }
+  sdk.on('headerAction', listener)
+  return () => sdk.off?.('headerAction', listener)
+}
+
+/** Abre enlaces HTTPS con el navegador nativo cuando estamos dentro de QvaPay. */
 export async function openExternalLink(url: string): Promise<void> {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new Error('Solo se pueden abrir enlaces HTTPS.')
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Solo se pueden abrir enlaces HTTPS.')
+  }
+
   const sdk = getQvaPay()
   if (sdk) {
-    try {
-      await sdk.openLink(url)
-      return
-    } catch {
-      // Algunas versiones antiguas no exponen openLink; se usa el navegador.
-    }
+    await sdk.openLink(url)
+    return
   }
-  window.open(url, '_blank', 'noopener,noreferrer')
+  if (!window.open(url, '_blank', 'noopener,noreferrer')) {
+    throw new Error('No se pudo abrir el enlace.')
+  }
 }

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   useQuoteEntitlement: vi.fn(),
   openWhatsApp: vi.fn(),
   consumeQuoteGrant: vi.fn(),
+  removePermission: vi.fn(),
   generateQuotePdf: vi.fn(),
   deliverBytes: vi.fn(),
 }))
@@ -27,6 +28,7 @@ vi.mock('../../../lib/permissions/quote', () => ({
 vi.mock('../lib/share', () => ({ openWhatsApp: mocks.openWhatsApp }))
 vi.mock('../../../lib/permissions/store', () => ({
   consumeQuoteGrant: mocks.consumeQuoteGrant,
+  removePermission: mocks.removePermission,
 }))
 vi.mock('../../../lib/pdf/quote', () => ({ generateQuotePdf: mocks.generateQuotePdf }))
 vi.mock('../../../lib/delivery/deliver', () => ({ deliverBytes: mocks.deliverBytes }))
@@ -347,5 +349,34 @@ describe('QuoteScreen: estado y recuperación', () => {
     await user.click(screen.getByRole('button', { name: 'Cómo desbloquear la descarga' }))
 
     expect(screen.getByRole('tooltip').textContent).toContain('QvaPay')
+  })
+
+  it('elimina el permiso en el store ante un error definitivo al consumir', async () => {
+    const user = userEvent.setup()
+    mocks.useQuoteEntitlement.mockReturnValue({ status: 'granted', remaining: 3, orderId: 'o1' })
+    mocks.consumeQuoteGrant.mockRejectedValueOnce({
+      code: 'PERMISSION_ALREADY_USED',
+      message: 'Permiso ya utilizado.',
+    })
+    render(<QuoteScreen />)
+
+    await user.type(screen.getByLabelText('Nombre del negocio'), 'Taller Sur')
+    await user.type(screen.getByLabelText('Descripción'), 'Camisa')
+    await user.type(screen.getByLabelText('Precio unitario'), '100')
+    await user.click(screen.getByRole('button', { name: 'Descargar PDF (3)' }))
+
+    expect(await screen.findByText('Permiso ya utilizado.')).toBeTruthy()
+    expect(mocks.removePermission).toHaveBeenCalledWith('o1')
+  })
+
+  it('muestra una copia de privacidad que no promete que todo queda en el dispositivo', () => {
+    render(<QuoteScreen />)
+
+    expect(
+      screen.getByText(
+        'La cotización se genera en tu dispositivo. Tus datos de clientes y productos no se envían al servidor.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/Todo queda en este dispositivo/)).toBeNull()
   })
 })

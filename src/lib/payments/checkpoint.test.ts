@@ -63,6 +63,19 @@ describe('checkpoint storage', () => {
     storage.save(JSON.stringify({ checkpoint, savedAt: now + 60_001 }))
     expect(loadCheckpoint(storage, now)).toBeNull()
   })
+
+  it('rechaza un checkpoint con status desconocido', () => {
+    const storage = memoryCheckpointStorage()
+    const now = 1_000_000
+    storage.save(
+      JSON.stringify({
+        checkpoint: { ...checkpoint, status: 'other' },
+        savedAt: now,
+      }),
+    )
+
+    expect(loadCheckpoint(storage, now)).toBeNull()
+  })
 })
 
 describe('shouldResume', () => {

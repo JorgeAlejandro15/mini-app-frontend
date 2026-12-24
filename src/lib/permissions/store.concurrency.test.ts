@@ -230,7 +230,7 @@ describe('revalidación de permisos', () => {
 
     expect(storage.read()).toHaveLength(1)
     expect(getPermissionsSnapshot().records).toEqual([])
-    expect(isPermissionsReady()).toBe(false)
+    expect(isPermissionsReady()).toBe(true)
 
     vi.useRealTimers()
     await initializePermissions(async () => verifiedFor('o-1'))

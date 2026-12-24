@@ -7,8 +7,15 @@ import {
   LayoutGrid,
   ShieldCheck,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/Button";
+import { clearProductsCache, fetchProducts } from "../../lib/api/products";
+import type { Product } from "../../lib/api/types";
+import {
+  calculatorSessionMinutes,
+  formatProductPrice,
+  lowestProductPrice,
+} from "../../lib/products/pricing";
 import type { AppView } from "../navigation";
 
 interface HomeScreenProps {
@@ -17,7 +24,58 @@ interface HomeScreenProps {
 
 const CALCULATOR_MODES = ["Comercio", "Producción", "Servicios"];
 
+type PriceStatus = "loading" | "ready" | "error";
+
 export function HomeScreen({ onNavigate }: HomeScreenProps) {
+  const [status, setStatus] = useState<PriceStatus>("loading");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    fetchProducts()
+      .then((result) => {
+        if (!active) return;
+        setProducts(result);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!active) return;
+        setStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  const priceLabel = (value: string | null): string =>
+    status === "loading"
+      ? "Consultando precio…"
+      : status === "error" || !value
+        ? "Precio no disponible"
+        : value;
+
+  const calculator = products.find((item) => item.id === "calculator");
+  const calculatorLabel = priceLabel(
+    formatProductPrice(calculator)
+      ? `${formatProductPrice(calculator)} · ${calculatorSessionMinutes(calculator)} min`
+      : null,
+  );
+  const catalogLabel = priceLabel(
+    lowestProductPrice(products, ["catalog-30d", "catalog-90d"])
+      ? `desde ${lowestProductPrice(products, ["catalog-30d", "catalog-90d"])}`
+      : null,
+  );
+  const quoteLabel = priceLabel(
+    formatProductPrice(products.find((item) => item.id === "quote")),
+  );
+
+  function retryPrices() {
+    clearProductsCache();
+    setStatus("loading");
+    setAttempt((previous) => previous + 1);
+  }
+
   return (
     <div className="view-enter app-gutter app-bottom mx-auto flex w-full max-w-xl flex-col gap-6 pt-7">
       <div className="flex flex-col gap-2">
@@ -47,7 +105,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-ink/15 px-3 py-1.5 text-[11px] font-semibold tabular">
                 <Clock3 size={13} strokeWidth={2} aria-hidden="true" />
-                0,19 USD · 30 min
+                {calculatorLabel}
               </span>
             </div>
 
@@ -98,16 +156,25 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
           icon={<LayoutGrid size={21} strokeWidth={1.8} aria-hidden="true" />}
           title="Catálogos QR"
           description="Muestra tus productos y comparte tu catálogo con un QR."
-          price="desde 0,99 USD"
+          price={catalogLabel}
           onOpen={() => onNavigate("catalog")}
         />
         <ToolRow
           icon={<FileText size={21} strokeWidth={1.8} aria-hidden="true" />}
           title="Cotizaciones PDF"
           description="Prepara presupuestos profesionales y compártelos por WhatsApp."
-          price="0,15 USD"
+          price={quoteLabel}
           onOpen={() => onNavigate("quote")}
         />
+        {status === "error" ? (
+          <button
+            type="button"
+            onClick={retryPrices}
+            className="min-h-12 self-start text-xs font-semibold text-brand underline"
+          >
+            Reintentar precios
+          </button>
+        ) : null}
       </section>
 
       <p className="mt-1 flex items-start gap-2.5 rounded-2xl border border-line bg-surface/80 px-4 py-3 text-xs leading-relaxed text-muted">

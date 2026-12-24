@@ -117,4 +117,80 @@ describe('cotización: permiso agotado tras la descarga', () => {
     ])
     click.mockRestore()
   })
+
+  it('entrega el PDF antes de consumir el grant y confirma la descarga después', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    render(<QuoteScreen />)
+
+    await user.type(screen.getByLabelText('Nombre del negocio'), 'Taller Sur')
+    await user.type(screen.getByLabelText('Descripción'), 'Camisa')
+    await user.type(screen.getByLabelText('Precio unitario'), '100')
+    await user.click(screen.getByRole('button', { name: 'Descargar PDF (1)' }))
+
+    expect(await screen.findByText('PDF descargado.')).toBeTruthy()
+    expect(mocks.deliverBytes).toHaveBeenCalledTimes(1)
+    expect(mocks.consumeGrant).toHaveBeenCalledTimes(1)
+    expect(mocks.deliverBytes.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.consumeGrant.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('no consume el grant si la entrega falla', async () => {
+    const user = userEvent.setup()
+    mocks.deliverBytes.mockRejectedValueOnce(new Error('sin red'))
+    render(<QuoteScreen />)
+
+    await user.type(screen.getByLabelText('Nombre del negocio'), 'Taller Sur')
+    await user.type(screen.getByLabelText('Descripción'), 'Camisa')
+    await user.type(screen.getByLabelText('Precio unitario'), '100')
+    await user.click(screen.getByRole('button', { name: 'Descargar PDF (1)' }))
+
+    expect(
+      await screen.findByText('No pudimos entregar el archivo. Inténtalo de nuevo.'),
+    ).toBeTruthy()
+    expect(mocks.consumeGrant).not.toHaveBeenCalled()
+    const records = getPermissionsSnapshot().records
+    expect(records).toHaveLength(1)
+    expect(records[0].quoteUsed).toBe(0)
+    expect(screen.getByRole('button', { name: 'Descargar PDF (1)' })).toBeTruthy()
+  })
+
+  it('elimina el permiso cuando el backend lo rechaza definitivamente al consumir', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    mocks.consumeGrant.mockRejectedValueOnce({
+      code: 'PERMISSION_INVALID',
+      message: 'Permiso no válido.',
+    })
+    render(<QuoteScreen />)
+
+    await user.type(screen.getByLabelText('Nombre del negocio'), 'Taller Sur')
+    await user.type(screen.getByLabelText('Descripción'), 'Camisa')
+    await user.type(screen.getByLabelText('Precio unitario'), '100')
+    await user.click(screen.getByRole('button', { name: 'Descargar PDF (1)' }))
+
+    expect(await screen.findByText('Permiso no válido.')).toBeTruthy()
+    expect(getPermissionsSnapshot().records).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /Descargar PDF/ })).toBeNull()
+  })
+
+  it('no elimina los grants compartidos cuando el backend responde GRANT_EXHAUSTED', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    mocks.consumeGrant.mockRejectedValueOnce({
+      code: 'GRANT_EXHAUSTED',
+      message: 'Sin descargas.',
+    })
+    render(<QuoteScreen />)
+
+    await user.type(screen.getByLabelText('Nombre del negocio'), 'Taller Sur')
+    await user.type(screen.getByLabelText('Descripción'), 'Camisa')
+    await user.type(screen.getByLabelText('Precio unitario'), '100')
+    await user.click(screen.getByRole('button', { name: 'Descargar PDF (1)' }))
+
+    expect(await screen.findByText('Sin descargas.')).toBeTruthy()
+    expect(getPermissionsSnapshot().records).toHaveLength(1)
+    expect(getPermissionsSnapshot().records[0].grants).toHaveLength(3)
+  })
 })
