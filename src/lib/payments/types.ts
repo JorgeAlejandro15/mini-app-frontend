@@ -32,14 +32,26 @@ export interface PurchaseOutcome {
 }
 
 export interface PurchaseDeps {
-  create(productId: ProductId, idempotencyKey: string): Promise<CreatePaymentResponse>
+  create(
+    productId: ProductId,
+    idempotencyKey: string,
+    signal?: AbortSignal,
+  ): Promise<CreatePaymentResponse>
   pay(transactionUuid: string): Promise<{ status: string; transaction_uuid: string }>
-  verify(orderId: string, transactionUuid: string): Promise<VerifyPaymentResponse>
+  verify(
+    orderId: string,
+    transactionUuid: string,
+    signal?: AbortSignal,
+  ): Promise<VerifyPaymentResponse>
   validate(token: string): Promise<VerifiedPermission>
   save(input: { token: string; verified: VerifiedPermission }): void
   onPhase(phase: PurchasePhase, message?: string): void
   onCheckpoint(checkpoint: Checkpoint): void
+  loadIdempotencyKey(productId: ProductId): string | null
+  saveIdempotencyKey(productId: ProductId, key: string): void
+  clearIdempotencyKey(): void
   newIdempotencyKey(): string
   sleep(ms: number): Promise<void>
+  signal?: AbortSignal
   maxVerifyAttempts?: number
 }

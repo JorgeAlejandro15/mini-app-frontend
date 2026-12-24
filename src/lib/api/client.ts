@@ -24,7 +24,14 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   let response: Response
   try {
     response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers })
-  } catch {
+  } catch (error) {
+    const name =
+      typeof error === 'object' && error !== null && 'name' in error
+        ? (error as { name?: unknown }).name
+        : undefined
+    if (init.signal?.aborted || name === 'AbortError') {
+      throw new ApiError('ABORTED', 0, 'Operación cancelada.')
+    }
     throw new ApiError('NETWORK', 0, 'No pudimos conectar con el servidor.')
   }
 

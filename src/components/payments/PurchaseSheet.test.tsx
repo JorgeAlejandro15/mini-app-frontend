@@ -188,7 +188,7 @@ describe('PurchaseSheet', () => {
     ).toBe(false)
   })
 
-  it('mantiene el estado en curso si se reabre antes de que termine el pago', async () => {
+  it('aborta la petición al cerrar y reanuda desde el checkpoint sin crear otra factura', async () => {
     const user = userEvent.setup()
     let rejectVerify: (reason?: unknown) => void = () => {}
     mocks.verifyPayment.mockReturnValue(
@@ -209,17 +209,136 @@ describe('PurchaseSheet', () => {
 
     await user.click(screen.getByRole('button', { name: /Pagar/ }))
     await waitFor(() => expect(mocks.verifyPayment).toHaveBeenCalledTimes(1))
+    const firstSignal = mocks.verifyPayment.mock.calls[0][2] as AbortSignal
+    expect(firstSignal.aborted).toBe(false)
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(firstSignal.aborted).toBe(true)
     rerender(sheet(false))
-    rerender(sheet(true))
-
-    expect(screen.getByText('Confirmando el pago con el servidor…')).toBeTruthy()
-    const resume = screen.getByRole('button', { name: 'Comprobar de nuevo' }) as HTMLButtonElement
-    expect(resume.disabled).toBe(true)
 
     await act(async () => {
-      rejectVerify({ code: 'PAYMENT_CANCELLED', message: 'El pago fue cancelado.' })
+      rejectVerify({ code: 'ABORTED' })
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
+    rerender(sheet(true))
+
+    const resume = screen.getByRole('button', { name: 'Comprobar de nuevo' }) as HTMLButtonElement
+    expect(resume.disabled).toBe(false)
+    await user.click(resume)
+    await waitFor(() => expect(mocks.verifyPayment).toHaveBeenCalledTimes(2))
+    expect(mocks.verifyPayment.mock.calls[1][2].aborted).toBe(false)
+    expect(mocks.createPayment).toHaveBeenCalledTimes(1)
+  })
+
+  it('guarda el checkpoint tras crear aunque el pago siga abierto', async () => {
+    const user = userEvent.setup()
+    let resolvePay: (value: unknown) => void = () => {}
+    vi.stubGlobal('QvaPay', {
+      ready: vi.fn(async () => {}),
+      payments: {
+        payInvoice: vi.fn(
+          () =>
+            new Promise((resolve) => {
+              resolvePay = resolve
+            }),
+        ),
+      },
+    })
+    render(
+      <PurchaseSheet
+        open
+        products={[product]}
+        initialProductId="calculator"
+        onClose={vi.fn()}
+        onPurchased={vi.fn()}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /Pagar/ }))
+    await waitFor(() =>
+      expect(sessionStorage.getItem('qvatools.checkout.v1')).not.toBeNull(),
+    )
+    const saved = JSON.parse(sessionStorage.getItem('qvatools.checkout.v1')!).checkpoint
+    expect(saved).toMatchObject({
+      orderId: 'o-1',
+      transactionUuid: 't-1',
+      idempotencyKey: expect.any(String),
+    })
+
+    await act(async () => {
+      resolvePay({ status: 'paid', transaction_uuid: 't-1' })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  })
+
+  it('aborta la petición al desmontar la hoja', async () => {
+    const user = userEvent.setup()
+    mocks.verifyPayment.mockReturnValue(new Promise(() => {}))
+    const { unmount } = render(
+      <PurchaseSheet
+        open
+        products={[product]}
+        initialProductId="calculator"
+        onClose={vi.fn()}
+        onPurchased={vi.fn()}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /Pagar/ }))
+    await waitFor(() => expect(mocks.verifyPayment).toHaveBeenCalledTimes(1))
+    unmount()
+    expect(mocks.verifyPayment.mock.calls[0][2].aborted).toBe(true)
+  })
+
+  it('limpia el checkpoint y permite crear otra factura tras una factura terminal', async () => {
+    const user = userEvent.setup()
+    mocks.verifyPayment.mockRejectedValueOnce({
+      code: 'PAYMENT_CANCELLED',
+      message: 'El pago fue cancelado.',
+    })
+    render(
+      <PurchaseSheet
+        open
+        products={[product]}
+        initialProductId="calculator"
+        onClose={vi.fn()}
+        onPurchased={vi.fn()}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /Pagar/ }))
+    expect(await screen.findByText('El pago fue cancelado.')).toBeTruthy()
+    expect(sessionStorage.getItem('qvatools.checkout.v1')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: /Pagar/ }))
+    await waitFor(() => expect(mocks.createPayment).toHaveBeenCalledTimes(2))
+    expect(mocks.createPayment.mock.calls[1][1]).not.toBe(
+      mocks.createPayment.mock.calls[0][1],
+    )
+  })
+
+  it('reutiliza la clave de idempotencia tras un fallo de create', async () => {
+    const user = userEvent.setup()
+    mocks.createPayment.mockRejectedValueOnce({ code: 'NETWORK' })
+    const sheet = () => (
+      <PurchaseSheet
+        open
+        products={[product]}
+        initialProductId="calculator"
+        onClose={vi.fn()}
+        onPurchased={vi.fn()}
+      />
+    )
+    const { rerender } = render(sheet())
+
+    await user.click(screen.getByRole('button', { name: /Pagar/ }))
+    await waitFor(() => expect(mocks.createPayment).toHaveBeenCalledTimes(1))
+    rerender(<div />)
+    rerender(sheet())
+
+    await user.click(screen.getByRole('button', { name: /Pagar/ }))
+    await waitFor(() => expect(mocks.createPayment).toHaveBeenCalledTimes(2))
+    expect(mocks.createPayment.mock.calls[1][1]).toBe(
+      mocks.createPayment.mock.calls[0][1],
+    )
   })
 })

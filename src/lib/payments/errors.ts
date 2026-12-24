@@ -39,6 +39,15 @@ export function isUserCancelled(error: unknown): boolean {
   return errorCodeOf(error) === 'USER_CANCELLED'
 }
 
+export function isTerminalPaymentError(error: unknown): boolean {
+  const code = errorCodeOf(error)
+  return (
+    code === 'PAYMENT_CANCELLED' ||
+    code === 'PAYMENT_FAILED' ||
+    code === 'PAYMENT_EXPIRED'
+  )
+}
+
 export function messageForSdkError(error: unknown): string {
   const code = errorCodeOf(error)
   if (code === undefined) return 'No se pudo completar el pago. Inténtalo de nuevo.'

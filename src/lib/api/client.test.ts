@@ -67,4 +67,26 @@ describe('apiRequest', () => {
     await expect(apiRequest('/products')).rejects.toBeInstanceOf(ApiError)
     await expect(apiRequest('/products')).rejects.toMatchObject({ code: 'NETWORK' })
   })
+
+  it('convierte una petición abortada en ApiError ABORTED y no en NETWORK', async () => {
+    const controller = new AbortController()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockRejectedValue(new DOMException('Aborted', 'AbortError')),
+    )
+
+    await expect(
+      apiRequest('/products', { signal: controller.signal }),
+    ).rejects.toMatchObject({ code: 'ABORTED', status: 0 })
+  })
+
+  it('propaga la señal al fetch', async () => {
+    const controller = new AbortController()
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await apiRequest('/products', { signal: controller.signal })
+
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal)
+  })
 })

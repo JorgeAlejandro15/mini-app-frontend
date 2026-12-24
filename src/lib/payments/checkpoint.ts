@@ -51,6 +51,9 @@ function isCheckpoint(value: unknown, now: number, savedAt: number): value is Ch
     typeof candidate.transactionUuid === 'string' &&
     typeof candidate.idempotencyKey === 'string' &&
     typeof candidate.paid === 'boolean' &&
+    (candidate.status === undefined ||
+      candidate.status === 'paid' ||
+      candidate.status === 'pending') &&
     PRODUCT_IDS.includes(candidate.productId as ProductId)
   )
 }

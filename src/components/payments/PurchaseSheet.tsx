@@ -7,6 +7,11 @@ import { createId } from '../../lib/id'
 import { parseDecimal } from '../../lib/money/decimal'
 import { formatMoneyWithCode } from '../../lib/money/format'
 import { loadCheckpoint, saveCheckpoint, shouldResume } from '../../lib/payments/checkpoint'
+import {
+  clearPendingIdempotency,
+  loadPendingIdempotency,
+  savePendingIdempotency,
+} from '../../lib/payments/idempotency'
 import { errorCodeOf, messageForSdkError } from '../../lib/payments/errors'
 import { runPurchase } from '../../lib/payments/purchase'
 import type { Checkpoint, PurchasePhase } from '../../lib/payments/types'
@@ -50,6 +55,9 @@ export function PurchaseSheet({
   const [busy, setBusy] = useState(false)
   const [wasOpen, setWasOpen] = useState(open)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const runIdRef = useRef(0)
+  const mountedRef = useRef(true)
   const resetFeedback = useCallback(() => {
     setPhase('idle')
     setMessage(undefined)
@@ -64,9 +72,17 @@ export function PurchaseSheet({
   }
 
   const handleClose = useCallback(() => {
-    if (!busy) resetFeedback()
+    if (busy) abortRef.current?.abort()
+    else resetFeedback()
     onClose()
   }, [busy, onClose, resetFeedback])
+
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false
+      abortRef.current?.abort()
+    }
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -131,11 +147,16 @@ export function PurchaseSheet({
 
   async function start(resume?: Checkpoint) {
     if (!product || busy) return
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+    const runId = runIdRef.current + 1
+    runIdRef.current = runId
     setMessage(undefined)
     setBusy(true)
     const outcome = await runPurchase(
       {
-        create: createPayment,
+        create: (productId, key, signal) => createPayment(productId, key, signal),
         pay: (transactionUuid) => {
           const sdk = getQvaPay()
           if (!sdk) throw { code: 'NOT_ALLOWED', message: sdkAvailabilityMessage(false) }
@@ -146,23 +167,32 @@ export function PurchaseSheet({
             throw error
           })
         },
-        verify: verifyPayment,
+        verify: (orderId, transactionUuid, signal) =>
+          verifyPayment(orderId, transactionUuid, signal),
         validate: validatePermission,
         save: storeValidatedPermission,
         onPhase: (next, detail) => {
+          if (!mountedRef.current || runIdRef.current !== runId) return
           setPhase(next)
           if (detail) setMessage(detail)
         },
         onCheckpoint: (next) => {
+          if (!mountedRef.current || runIdRef.current !== runId) return
           setCheckpoint(next)
           saveCheckpoint(next)
         },
+        loadIdempotencyKey: loadPendingIdempotency,
+        saveIdempotencyKey: savePendingIdempotency,
+        clearIdempotencyKey: clearPendingIdempotency,
         newIdempotencyKey: createId,
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        signal: controller.signal,
       },
       product.id,
       resume,
     )
+    if (!mountedRef.current || runIdRef.current !== runId) return
+    if (abortRef.current === controller) abortRef.current = null
     if (outcome.kind === 'success') {
       saveCheckpoint(null)
       setCheckpoint(undefined)
